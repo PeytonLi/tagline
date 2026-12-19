@@ -5,7 +5,7 @@ import { renderCorPdf } from "./pdf";
 import { loadRates } from "./pipeline";
 import { priceTicket, usd, type Line } from "./pricing";
 
-const appUrl = () => process.env.APP_URL || "http://localhost:3000";
+const appUrl = () => process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
 // Reminders go out 3, 7 and 14 days after sending, then the COR is escalated to the office.
 const REMINDER_DAYS = [3, 7, 14];
 
