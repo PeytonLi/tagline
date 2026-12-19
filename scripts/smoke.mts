@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { sql } from "../src/lib/db";
+import { processTicket } from "../src/lib/pipeline";
+const audio = readFileSync(process.argv[2]);
+const [t] = await sql`insert into tickets (project_id, foreman_name) values ('00000000-0000-0000-0000-000000000010', 'Smoke test') returning id`;
+const [m] = await sql`insert into media (ticket_id, kind, mime, bytes) values (${t.id}, 'audio', 'audio/wav', ${audio}) returning id`;
+const t0 = Date.now();
+const out = await processTicket(t.id, m.id);
+console.log(JSON.stringify(out, null, 1), "\nms", Date.now() - t0);
+console.log(await sql`select step, served_model, latency_ms, cost_usd, ok, error from ai_calls where ticket_id = ${t.id} order by id`);
+await sql.end();
