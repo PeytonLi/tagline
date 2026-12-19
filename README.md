@@ -2,6 +2,8 @@
 
 **Extra work, priced and signed the same day.** A foreman records a voice note and photos of extra work on their phone. Tagline turns it into a priced, documented change order request (COR), gets the GC superintendent's signature on the spot, emails the GC a PDF with a one-click approve link, and follows up until it's answered.
 
+**Live:** https://tagline-57z5.onrender.com · foreman app: [/c/demo-riverside](https://tagline-57z5.onrender.com/c/demo-riverside) · office: [/office](https://tagline-57z5.onrender.com/office) (judges: login details in the submission form)
+
 Built for the Fireworks AI Ultra-fast Buildathon (Startup track, open-weight models only). Full product plan: [PRD.md](PRD.md).
 
 ## Why
@@ -63,7 +65,7 @@ Environment variables (see `.env.example`):
 | `HF_TOKEN` | Hugging Face token with Inference Providers permission (Whisper) |
 | `APP_URL` | Public base URL, used in links emailed to the GC |
 | `OFFICE_PASSWORD` / `OFFICE_USER` | HTTP Basic auth for `/office` and office APIs (user defaults to `office`). Unset = open, for local dev |
-| `CRON_SECRET` | Bearer token for `POST /api/cron` (hourly follow-up sweep) |
+| `CRON_SECRET` | Bearer token for `POST /api/cron` (hourly follow-up sweep, scheduled with Supabase `pg_cron` + `pg_net`: `select cron.schedule('tagline-followups', '0 * * * *', $$select net.http_post(url := '<APP_URL>/api/cron', headers := '{"Authorization": "Bearer <CRON_SECRET>"}'::jsonb)$$);`) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Without a key, emails are stored in the in-app outbox and shown on the ticket page |
 | `TAGLINE_MODEL` | Optional. Override `auto` with a pinned model for evals |
 
