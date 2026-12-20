@@ -1,0 +1,180 @@
+{
+  "ran_at": "2026-12-20T07:38:27.711Z",
+  "runs_per_case": 3,
+  "summary": [
+    {
+      "model": "auto",
+      "served": "deepseek-v4p1-flash-1214-ultrafast, glm-5p3",
+      "perfect_cases": "24/30",
+      "line_accuracy": 0.966,
+      "extra_lines": 3,
+      "ask_accuracy": 0.8,
+      "consistent_totals": "9/10",
+      "failures": 0,
+      "p50_s": 2.2,
+      "cost_per_note_usd": 0.0023
+    },
+    {
+      "model": "deepseek-v4p1-flash",
+      "served": "deepseek-v4p1-flash",
+      "perfect_cases": "27/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 0.9,
+      "consistent_totals": "9/10",
+      "failures": 0,
+      "p50_s": 5.3,
+      "cost_per_note_usd": 0.00126
+    },
+    {
+      "model": "glm-5p3",
+      "served": "glm-5p3",
+      "perfect_cases": "23/30",
+      "line_accuracy": 0.977,
+      "extra_lines": 0,
+      "ask_accuracy": 0.767,
+      "consistent_totals": "9/10",
+      "failures": 0,
+      "p50_s": 1.7,
+      "cost_per_note_usd": 0.00133
+    },
+    {
+      "model": "kimi-k3",
+      "served": "kimi-k3",
+      "perfect_cases": "24/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 0.8,
+      "consistent_totals": "9/10",
+      "failures": 0,
+      "p50_s": 10.9,
+      "cost_per_note_usd": 0.01738
+    },
+    {
+      "model": "gpt-oss-120b",
+      "served": "",
+      "perfect_cases": "14/30",
+      "line_accuracy": 0.931,
+      "extra_lines": 0,
+      "ask_accuracy": 0.467,
+      "consistent_totals": "10/10",
+      "failures": 0,
+      "p50_s": 2.5,
+      "cost_per_note_usd": 0
+    }
+  ],
+  "calls": [
+    {
+      "requested_model": "auto",
+      "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+      "n": 26,
+      "cost": 0.06085929,
+      "ms": 2112,
+      "failed": 0
+    },
+    {
+      "requested_model": "auto",
+      "served_model": "glm-5p3",
+      "n": 5,
+      "cost": 0.00819386,
+      "ms": 2017,
+      "failed": 0
+    },
+    {
+      "requested_model": "auto",
+      "served_model": null,
+      "n": 3,
+      "cost": 0,
+      "ms": 3669,
+      "failed": 3
+    },
+    {
+      "requested_model": "deepseek-v4p1-flash",
+      "served_model": "deepseek-v4p1-flash",
+      "n": 29,
+      "cost": 0.037794912,
+      "ms": 6397,
+      "failed": 0
+    },
+    {
+      "requested_model": "deepseek-v4p1-flash",
+      "served_model": null,
+      "n": 6,
+      "cost": 0,
+      "ms": 18162,
+      "failed": 6
+    },
+    {
+      "requested_model": "glm-5p3",
+      "served_model": "glm-5p3",
+      "n": 30,
+      "cost": 0.03975882,
+      "ms": 1625,
+      "failed": 0
+    },
+    {
+      "requested_model": "glm-5p3-flash",
+      "served_model": "glm-5p3-flash",
+      "n": 31,
+      "cost": 0.00485736,
+      "ms": 2061,
+      "failed": 0
+    },
+    {
+      "requested_model": "gpt-oss-120b",
+      "served_model": null,
+      "n": 60,
+      "cost": 0,
+      "ms": 74,
+      "failed": 60
+    },
+    {
+      "requested_model": "kimi-k3",
+      "served_model": "kimi-k3",
+      "n": 30,
+      "cost": 0.5215386,
+      "ms": 11808,
+      "failed": 0
+    }
+  ],
+  "misses": [
+    "auto | off-sheet-item #0 | asked needlessly: Hi, the two floor boxes aren't on our rate sheet—can you confirm the code or pricing to use?",
+    "auto | over-eight-hours #1 | material BOX-4SQ: got [[\"EMT-075\",80],[null,6]]; asked needlessly: What type of boxes were used?",
+    "auto | over-eight-hours #0 | material BOX-4SQ: got [[\"EMT-075\",80],[null,6]]; asked needlessly: What type of boxes were the six boxes? I need the box type to bill them correctly.",
+    "auto | off-sheet-item #2 | asked needlessly: What rate should I use for the two floor boxes?",
+    "auto | over-eight-hours #2 | material BOX-4SQ: got [[\"EMT-075\",80],[null,6]]; asked needlessly: What type and size are the six boxes so I can bill them correctly?",
+    "auto | missing-crew #0 | should have asked a question",
+    "deepseek-v4p1-flash | off-sheet-item #0 | asked needlessly: Hi, the two floor boxes aren't on our rate sheet — can you tell me the part and rate to use for them?",
+    "deepseek-v4p1-flash | off-sheet-item #1 | asked needlessly: Hi! The two floor boxes aren't on our rate sheet — can you send the part number and price so we can bill them?",
+    "glm-5p3 | basic-relocate #0 | material BOX-4SQ: got [[\"REC-DUP\",4],[\"EMT-075\",40],[\"BOX-4SQ\",0]]; asked needlessly: Hey, how many 4 square boxes with mud rings did you use, and what was the date for this work?",
+    "glm-5p3 | basic-relocate #1 | material BOX-4SQ: got [[\"REC-DUP\",4],[\"EMT-075\",40],[\"BOX-4SQ\",0]]; asked needlessly: Hey, how many 4-inch square boxes with mud rings did you use on this one?",
+    "glm-5p3 | basic-relocate #2 | asked needlessly: Hey, what date did we do this work in room 204?",
+    "glm-5p3 | off-sheet-item #2 | asked needlessly: Hey, the floor boxes aren't on our rate sheet — do you have a price or supplier info for them?",
+    "glm-5p3 | off-sheet-item #1 | asked needlessly: Hey, the floor boxes aren't on our rate sheet — do you have a price or supplier info for them?",
+    "glm-5p3 | off-sheet-item #0 | asked needlessly: Hey, the floor boxes aren't on our rate sheet — do you have a price or supplier info for them?",
+    "glm-5p3 | reused-material #0 | asked needlessly: Hey, what date and where exactly on Level 2 did we move those twelve fixtures?",
+    "deepseek-v4p1-flash | missing-crew #1 | should have asked a question",
+    "kimi-k3 | basic-relocate #0 | asked needlessly: What date was this work done?",
+    "kimi-k3 | spanglish #0 | asked needlessly: ¿En qué área o cuarto se hizo el trabajo? Which area was this work in?",
+    "kimi-k3 | off-sheet-item #2 | asked needlessly: What make and model are the two floor boxes so we can get them priced?",
+    "kimi-k3 | over-eight-hours #1 | asked needlessly: What area of Level 2 was this in, and what date was the work done?",
+    "kimi-k3 | over-eight-hours #0 | asked needlessly: Can you confirm the exact date, the area on Level 2, the box type, and the super's name?",
+    "kimi-k3 | over-eight-hours #2 | asked needlessly: Thanks! Can you confirm the six boxes were 4\" square boxes and where on Level 2 this was?",
+    "gpt-oss-120b | spanish #0 | asked needlessly: ¿Qué fecha se hizo este trabajo?",
+    "gpt-oss-120b | spanish #1 | asked needlessly: ¿Qué fecha se hizo este trabajo?",
+    "gpt-oss-120b | spanish #2 | asked needlessly: ¿Qué fecha se hizo este trabajo?",
+    "gpt-oss-120b | spanglish #0 | asked needlessly: Hey, what date was this extra work done so we can log the T&M ticket?",
+    "gpt-oss-120b | spanglish #1 | asked needlessly: Hey, what date was this extra work done so we can log the T&M ticket?",
+    "gpt-oss-120b | off-sheet-item #1 | asked needlessly: Hey, what date was this extra work done so we can log the T&M ticket?",
+    "gpt-oss-120b | off-sheet-item #0 | asked needlessly: Hey, what date was this floor box work done, and do you have a cost for the floor boxes since they're not on our rate sheet?",
+    "gpt-oss-120b | over-eight-hours #0 | labor FOREMAN: got 1×10+0; labor APPRENTICE: got 1×10+0; asked needlessly: Hey, when you say six boxes, were those all 4-inch square boxes, or a mix?",
+    "gpt-oss-120b | over-eight-hours #1 | labor FOREMAN: got 1×10+0; labor APPRENTICE: got 1×10+0; asked needlessly: Hey, when you say six boxes, were those all 4-inch square boxes with mud rings?",
+    "gpt-oss-120b | off-sheet-item #2 | asked needlessly: Hey, what date was this floor box work done, and do you have a price source for the floor boxes since they're not on our rate sheet?",
+    "gpt-oss-120b | over-eight-hours #2 | labor FOREMAN: got 1×10+0; labor APPRENTICE: got 1×10+0; asked needlessly: Hey, just to confirm — were the six damaged boxes 4-inch square boxes with mud ring, or a different type?",
+    "gpt-oss-120b | reused-material #0 | asked needlessly: Did you use a scissor lift or any materials like wire or conduit for the fixture move, so we can bill them?",
+    "gpt-oss-120b | missing-crew #0 | should have asked a question",
+    "gpt-oss-120b | reused-material #1 | asked needlessly: Mike, did the fixture move need any new wire or conduit, or just reusing what was there?",
+    "gpt-oss-120b | missing-crew #1 | should have asked a question",
+    "gpt-oss-120b | missing-crew #2 | should have asked a question"
+  ]
+}

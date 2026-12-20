@@ -24,14 +24,18 @@ Specialty subcontractors wait an average of **22 days** from a signed field time
 
 Every model call is logged to `ai_calls` with requested model, **served model** (what Nexus picked), latency, tokens and cost, and shown on each ticket's page.
 
-Failure handling: Fireworks calls retry once, then fall back to a pinned open model (`glm-5p3-flash`). Whisper retries 3× for cold starts. If the pipeline still fails, the audio and photos are kept and the ticket goes to the office as `failed` for manual entry. Uploads are idempotent (the phone retries with the same key after a dropped connection).
+Failure handling: Fireworks calls retry once, then fall back to a pinned open model (`glm-5p3-flash`). An empty reply counts as a failure: in testing, `auto` sometimes routed photo captions to a reasoning model that spent a 300-token budget thinking and returned nothing, so captions now get 1,500 tokens and empty answers are retried. Whisper retries 3× for cold starts. If the pipeline still fails, the audio and photos are kept and the ticket goes to the office as `failed` for manual entry. Uploads are idempotent (the phone retries with the same key after a dropped connection).
 
 ## Screens
 
-- `/` landing
-- `/c/<capture-token>`: foreman app (mobile web, installable to home screen). Demo: `/c/demo-riverside`
-- `/office`: dashboard ($ pending / approved / disputed, field-to-COR time, AI cost per tag) and `/office/t/<id>` review/edit/send
-- `/gc/<token>`: GC approval page (no login)
+| Who | URL | What they do |
+|---|---|---|
+| Foreman (phone) | `/c/<project-link>` · demo: `/c/demo-riverside` | Tap record, talk, add photos, answer one question if asked, hand the phone to the GC super to sign. Installable to the home screen. |
+| Office | `/office` | See what needs review, what's waiting on the GC, and what's approved. Open a tag, fix anything highlighted, press **Send**. |
+| Office | `/office/settings` | Add projects (each gets a foreman link to text out), edit the rate sheet, markup and overhead, and the email that gets approve/dispute notices. |
+| GC | `/gc/<token>` (from the email) | One amount, **Approve** or **Dispute**. No account. |
+
+Design rule: each screen has one main action; details (transcript, history, AI model log, markup breakdown) are behind expandable sections.
 
 ## Run it locally
 
@@ -66,16 +70,41 @@ Environment variables (see `.env.example`):
 | `APP_URL` | Public base URL, used in links emailed to the GC |
 | `OFFICE_PASSWORD` / `OFFICE_USER` | HTTP Basic auth for `/office` and office APIs (user defaults to `office`). Unset = open, for local dev |
 | `CRON_SECRET` | Bearer token for `POST /api/cron` (hourly follow-up sweep, scheduled with Supabase `pg_cron` + `pg_net`: `select cron.schedule('tagline-followups', '0 * * * *', $$select net.http_post(url := '<APP_URL>/api/cron', headers := '{"Authorization": "Bearer <CRON_SECRET>"}'::jsonb)$$);`) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Without a key, emails are stored in the in-app outbox and shown on the ticket page |
-| `TAGLINE_MODEL` | Optional. Override `auto` with a pinned model for evals |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Without a key, emails are stored in the in-app outbox and shown on the ticket page. With Resend's shared `onboarding@resend.dev` sender, mail only reaches the Resend account owner; verify a domain to email real GCs |
+| `TAGLINE_MODEL` | Optional. Override `auto` with a pinned model |
 
-## Smoke test
+## Smoke test and demo data
 
 ```bash
 npx tsx --env-file=.env.local scripts/smoke.mts path/to/voice-note.wav
+npx tsx --env-file=.env.local scripts/seed-demo.mts https://tagline-57z5.onrender.com <office-password>
 ```
 
-Runs the full AI pipeline against the database and prints the extraction plus each model call (served model, latency, cost). Measured: ~8 s end to end, about $0.005 per field note.
+`smoke.mts` runs the full AI pipeline against the database and prints the extraction plus each model call (served model, latency, cost). Measured: ~8 s end to end, under $0.01 per field note.
+
+`seed-demo.mts` wipes all tickets and pushes the voice notes in `eval/audio/` (synthesized with Windows speech) through the **live** pipeline, then signs, sends and approves some of them, so the dashboard shows every state.
+
+## Evaluation
+
+`eval/cases.json` holds 10 hand-labeled field notes: English, Spanish, Spanglish, overtime from time ranges, a 10-hour day (8 ST + 2 OT), equipment, an item that is not on the rate sheet, reused material that must **not** be billed, and two notes with missing crew/hours where the app **must** ask the foreman. `eval/run.mts` runs each case 3× per model through the app's real extraction code (same prompt, validation and retry) and scores it.
+
+```bash
+npx tsx --env-file=.env.local eval/run.mts 3   # writes eval/results.json
+```
+
+A case is **perfect** only if every expected line has the right rate code and quantity/hours, nothing extra is billed, and the ask/don't-ask decision is right. Results (2026-12-19, 30 runs per model):
+
+| Model | Served by Fireworks | Perfect | Line accuracy | Extra lines | Ask accuracy | Same total every run | p50 latency | Cost / note |
+|---|---|---|---|---|---|---|---|---|
+| **Nexus `auto`** (production) | DeepSeek V4.1 Flash ultrafast, GLM 5.3 | **28/30** | 100% | 0 | 93% | 10/10 | **1.6 s** | $0.0013 |
+| deepseek-v4p1-flash | same | 30/30 | 100% | 0 | 100% | 10/10 | 4.1 s | $0.0008 |
+| glm-5p3 | same | 27/30 | 100% | 0 | 90% | 10/10 | 1.4 s | $0.0012 |
+| kimi-k3 | same | 30/30 | 100% | 0 | 100% | 10/10 | 7.3 s | $0.0133 |
+| gpt-oss-120b | same | 30/30 | 100% | 0 | 100% | 10/10 | 2.5 s | not reported |
+
+What the eval changed: the first run (`eval/results-v1.json`) had `auto` at **24/30** with 3 billed extra lines. Models were asking the foreman about dates, box types and prices, and mapping "6 boxes" to "not on the rate sheet". The prompt now says to map generic names when there is exactly one matching rate item, and to ask **only** when crew, hours or a quantity is missing. `auto` went to 28/30 with zero billing errors. The two remaining misses are one ambiguous note ("4 square boxes": quantity 4, or 4-inch?), where GLM asks a clarifying question. That costs the foreman one tap and never produces a wrong amount.
+
+Why `auto` in production: it is 2.6× faster than pinned DeepSeek at the same line accuracy, and the foreman is standing on a jobsite waiting. Pricing correctness does not depend on the model: quantities are validated against quotes from the transcript, and money is computed in code (`src/lib/pricing.test.ts`).
 
 ## Limitations
 

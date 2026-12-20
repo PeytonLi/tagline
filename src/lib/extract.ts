@@ -53,7 +53,9 @@ Rules:
 - Labor: one entry per trade class. workers = number of people in that class; hours_st/hours_ot = hours PER WORKER.
   Convert time ranges to hours (e.g. "seven to eleven thirty" = 4.5). Count overtime only if the foreman says overtime/OT/time and a half/after hours, or a worker exceeds 8 hours.
   "me" or "I" means the foreman (code FOREMAN) unless they say their trade class.
-- If something needed to bill is missing (crew size, hours, quantity of a material mentioned, who authorized it), list it in "missing" and write ONE short, friendly "question" to the foreman in the same language they spoke. Otherwise question = null.
+- Generic names map to the rate sheet when there is exactly one plausible item of that kind (e.g. "boxes" -> the only box on the sheet, "MC" -> the only MC cable). If the item is clearly not on the sheet (e.g. "floor boxes"), use code null: the office prices it. Never ask the foreman about prices, rates, part numbers or product specs.
+- Ask a "question" ONLY when billing is impossible without it: nobody said who worked (number/class of workers), no hours were given, or a material was mentioned with no quantity. Write ONE short, friendly question in the language they spoke and list the gap in "missing".
+- NEVER ask about the date, the exact location, prices, box types, or anything else that does not change the quantities. If nothing billable is missing, question = null.
 - summary: ONE short sentence (max 15 words) in English saying what was done and where, e.g. "Relocated 4 outlets in Room 204 at the GC super's request." No crew or hours in the summary.
 
 Reply with ONLY a JSON object:

@@ -1,0 +1,131 @@
+{
+  "ran_at": "2026-12-20T07:41:40.578Z",
+  "runs_per_case": 3,
+  "summary": [
+    {
+      "model": "auto",
+      "served": "deepseek-v4p1-flash-1214-ultrafast, glm-5p3",
+      "perfect_cases": "28/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 0.933,
+      "consistent_totals": "10/10",
+      "failures": 0,
+      "p50_s": 1.6,
+      "cost_per_note_usd": 0.00134
+    },
+    {
+      "model": "deepseek-v4p1-flash",
+      "served": "deepseek-v4p1-flash",
+      "perfect_cases": "30/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 1,
+      "consistent_totals": "10/10",
+      "failures": 0,
+      "p50_s": 4.1,
+      "cost_per_note_usd": 0.00079
+    },
+    {
+      "model": "glm-5p3",
+      "served": "glm-5p3",
+      "perfect_cases": "27/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 0.9,
+      "consistent_totals": "10/10",
+      "failures": 0,
+      "p50_s": 1.4,
+      "cost_per_note_usd": 0.00118
+    },
+    {
+      "model": "kimi-k3",
+      "served": "kimi-k3",
+      "perfect_cases": "30/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 1,
+      "consistent_totals": "10/10",
+      "failures": 0,
+      "p50_s": 7.3,
+      "cost_per_note_usd": 0.01331
+    },
+    {
+      "model": "gpt-oss-120b",
+      "served": "",
+      "perfect_cases": "30/30",
+      "line_accuracy": 1,
+      "extra_lines": 0,
+      "ask_accuracy": 1,
+      "consistent_totals": "10/10",
+      "failures": 0,
+      "p50_s": 2.5,
+      "cost_per_note_usd": 0
+    }
+  ],
+  "calls": [
+    {
+      "requested_model": "auto",
+      "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+      "n": 23,
+      "cost": 0.03012372,
+      "ms": 1370,
+      "failed": 0
+    },
+    {
+      "requested_model": "auto",
+      "served_model": "glm-5p3",
+      "n": 7,
+      "cost": 0.01011156,
+      "ms": 2077,
+      "failed": 0
+    },
+    {
+      "requested_model": "deepseek-v4p1-flash",
+      "served_model": "deepseek-v4p1-flash",
+      "n": 30,
+      "cost": 0.023645688,
+      "ms": 4104,
+      "failed": 0
+    },
+    {
+      "requested_model": "glm-5p3",
+      "served_model": "glm-5p3",
+      "n": 30,
+      "cost": 0.03538392,
+      "ms": 2024,
+      "failed": 0
+    },
+    {
+      "requested_model": "glm-5p3-flash",
+      "served_model": "glm-5p3-flash",
+      "n": 30,
+      "cost": 0.00517897,
+      "ms": 2072,
+      "failed": 0
+    },
+    {
+      "requested_model": "gpt-oss-120b",
+      "served_model": null,
+      "n": 60,
+      "cost": 0,
+      "ms": 64,
+      "failed": 60
+    },
+    {
+      "requested_model": "kimi-k3",
+      "served_model": "kimi-k3",
+      "n": 30,
+      "cost": 0.3992916,
+      "ms": 8265,
+      "failed": 0
+    }
+  ],
+  "misses": [
+    "auto | basic-relocate #2 | asked needlessly: How many 4-inch square boxes with mud rings did you use in room 204?",
+    "auto | basic-relocate #1 | asked needlessly: How many 4-inch square boxes with mud rings did you use in room 204?",
+    "glm-5p3 | basic-relocate #0 | asked needlessly: How many 4-inch square boxes with mud rings did you use in room 204?",
+    "glm-5p3 | basic-relocate #1 | asked needlessly: How many 4-inch square boxes with mud rings did you use in room 204?",
+    "glm-5p3 | basic-relocate #2 | asked needlessly: How many 4-inch square boxes with mud rings did you use in room 204?"
+  ]
+}
