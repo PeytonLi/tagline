@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 import { plainLine, usd, type PricedLine, type Totals } from "@/lib/pricing";
 import { loadTicketBundle } from "@/lib/cor";
@@ -10,6 +10,11 @@ export default async function GcPage(props: PageProps<"/gc/[token]">) {
   const { token } = await props.params;
   const [c] = await sql`select * from cors where gc_token = ${token}`;
   if (!c) notFound();
+  if (c.superseded_at) {
+    // An old link from before a revision: send the GC to the current version.
+    const [live] = await sql`select gc_token from cors where ticket_id = ${c.ticket_id} and superseded_at is null`;
+    if (live) redirect(`/gc/${live.gc_token}`);
+  }
   const b = await loadTicketBundle(c.ticket_id);
   if (!b) notFound();
   const { t } = b;
@@ -29,6 +34,13 @@ export default async function GcPage(props: PageProps<"/gc/[token]">) {
           {t.project_name} · {c.number}
         </p>
       </header>
+
+      {c.revision > 0 && t.gc_note && (
+        <section className="rise rounded-2xl bg-safety-soft p-4">
+          <p className="text-xs font-bold tracking-widest text-safety-dark uppercase">Revised after your comments</p>
+          <p className="mt-1 whitespace-pre-wrap">{t.gc_note}</p>
+        </section>
+      )}
 
       <section className="card rise rise-2 p-6 text-center">
         <p className="text-sm font-semibold text-ink-soft">Amount</p>

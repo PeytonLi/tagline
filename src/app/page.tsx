@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Demo from "./demo";
 
 const steps = [
   ["🎙️", "Talk", "Foreman taps record and says what they did. 30 seconds."],
@@ -23,7 +24,7 @@ export default function Home() {
             <span className="text-safety">extra work.</span>
           </h1>
           <p className="rise rise-3 max-w-md text-lg text-ink-soft">
-            Your foreman talks for 30 seconds. Tagline writes the change order, prices it, and chases the GC until it&apos;s signed. Same day, not 48.
+            Your foreman talks for 30 seconds. Tagline writes the change order, prices it, and chases the GC until it&apos;s signed. Same day, not 48 days.
           </p>
           <div className="rise rise-4 flex flex-wrap gap-3">
             <Link href="/c/demo-riverside" className="btn-primary px-7 py-4 text-lg">
@@ -35,29 +36,8 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="rise rise-3 mx-auto w-full max-w-xs">
-          <div className="tag card rotate-2 px-6 pt-12 pb-6">
-            <p className="text-center font-display text-xs font-bold tracking-[0.2em] text-ink-faint uppercase">T&amp;M tag #114</p>
-            <p className="mt-3 text-center font-semibold">Relocated 4 outlets in Room 204 at the super&apos;s request.</p>
-            <ul className="mt-4 divide-y divide-dashed divide-line border-t border-dashed border-line text-sm">
-              <li className="flex justify-between py-2">
-                <span>2 × Journeyman · 4 hrs</span>
-                <span>$784</span>
-              </li>
-              <li className="flex justify-between py-2">
-                <span>40 ft · 3/4&quot; EMT</span>
-                <span>$74</span>
-              </li>
-              <li className="flex justify-between py-2">
-                <span>4 ea · Boxes</span>
-                <span>$27</span>
-              </li>
-            </ul>
-            <div className="mt-3 flex items-center justify-between">
-              <span className="pill bg-go-soft text-go">✓ Approved</span>
-              <span className="font-display text-2xl font-extrabold">$990</span>
-            </div>
-          </div>
+        <div className="flex-1">
+          <Demo />
         </div>
       </section>
 

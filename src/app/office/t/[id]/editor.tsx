@@ -15,15 +15,18 @@ export default function Editor(p: {
   company: { material_markup_pct: number; overhead_profit_pct: number };
   gcName: string;
   pdfId: string | null;
+  edited: boolean;
+  revising: { note: string; gcPerson: string } | null;
 }) {
   const router = useRouter();
   const locked = ["sent", "approved", "disputed"].includes(p.status);
   const [lines, setLines] = useState(p.initial);
+  const [note, setNote] = useState(p.revising?.note ?? "");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const { lines: priced, totals } = priceTicket(lines, p.rates, p.company);
-  const dirty = JSON.stringify(lines) !== JSON.stringify(p.initial);
+  const dirty = JSON.stringify(lines) !== JSON.stringify(p.initial) || (!!p.revising && note !== p.revising.note);
 
   const set = (id: string, patch: Partial<Line>) => setLines(lines.map((l) => (l.id === id ? { ...l, ...patch, flag: "code" in patch ? null : l.flag } : l)));
 
@@ -41,14 +44,14 @@ export default function Editor(p: {
   }
 
   async function save() {
-    if (await call("PUT", { lines }, "Saving…")) {
+    if (await call("PUT", { lines, ...(p.revising ? { note } : {}) }, "Saving…")) {
       setEditing(false);
       router.refresh();
     }
   }
 
   async function send() {
-    if (dirty && !(await call("PUT", { lines }, "Saving…"))) return;
+    if (dirty && !(await call("PUT", { lines, ...(p.revising ? { note } : {}) }, "Saving…"))) return;
     if (await call("POST", { action: "send" }, `Sending to ${p.gcName}…`)) router.refresh();
   }
 
@@ -168,6 +171,19 @@ export default function Editor(p: {
       </div>
 
       <div className="space-y-3 border-t border-line px-5 py-4">
+        {p.revising && (
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">
+              Note to {p.revising.gcPerson} <span className="font-normal text-ink-faint">· drafted from your evidence, edit freely</span>
+            </span>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} className="field text-[15px]" />
+          </label>
+        )}
+        {p.status === "disputed" && (
+          <button disabled={!!busy} onClick={async () => (await call("POST", { action: "revise" }, "Drafting a reply from your evidence…")) && router.refresh()} className="btn-primary w-full py-4 text-lg">
+            {busy || "Revise & resend"}
+          </button>
+        )}
         {!locked && editing && (
           <button disabled={!!busy || !dirty} onClick={save} className="btn-quiet w-full py-3">
             {busy || "Save changes"}
@@ -175,7 +191,7 @@ export default function Editor(p: {
         )}
         {!locked && !editing && (
           <button disabled={!!busy || totals.unpriced > 0 || lines.length === 0 || p.status === "captured"} onClick={send} className="btn-primary w-full py-4 text-lg">
-            {busy || (totals.unpriced ? "Fix the highlighted line first" : `Send to ${p.gcName}`)}
+            {busy || (totals.unpriced ? "Fix the highlighted line first" : p.revising ? `Send revision to ${p.gcName}` : `Send to ${p.gcName}`)}
           </button>
         )}
         {locked && p.pdfId && (
@@ -186,7 +202,14 @@ export default function Editor(p: {
         {msg && <p className="rounded-xl bg-stop-soft px-4 py-2 text-sm text-stop">{msg}</p>}
         <div className="flex flex-wrap justify-center gap-4 text-sm">
           {!locked && !editing && (
-            <button disabled={!!busy} onClick={async () => (await call("POST", { action: "retry" }, "Re-reading the note…")) && router.refresh()} className="font-semibold text-ink-soft underline">
+            <button
+              disabled={!!busy}
+              onClick={async () => {
+                if (p.edited && !confirm("Re-reading the voice note replaces your edits with the AI's lines. Continue?")) return;
+                if (await call("POST", { action: "retry" }, "Re-reading the note…")) router.refresh();
+              }}
+              className="font-semibold text-ink-soft underline"
+            >
               Re-read the voice note
             </button>
           )}

@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/alt-text -- react-pdf Image has no alt */
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { rate, usd, type PricedLine, type Totals } from "./pricing";
 
@@ -11,6 +12,7 @@ export type CorPdfData = {
   gcPm: string | null;
   foreman: string | null;
   summary: string;
+  note?: string | null; // reply to the GC on a revision
   location: string | null;
   authorizedBy: string | null;
   lines: PricedLine[];
@@ -64,6 +66,12 @@ function CorDoc(d: CorPdfData) {
           <Text>Foreman: {d.foreman ?? "—"}</Text>
           <Text style={{ marginTop: 6 }}>{d.summary}</Text>
         </View>
+        {d.note ? (
+          <View style={[s.box, { backgroundColor: "#f5efe3" }]}>
+            <Text style={s.bold}>Revision note</Text>
+            <Text style={{ marginTop: 4 }}>{d.note}</Text>
+          </View>
+        ) : null}
 
         <View style={{ marginTop: 12 }}>
           <View style={s.row}>
@@ -107,7 +115,7 @@ function CorDoc(d: CorPdfData) {
         </View>
 
         <View style={s.box}>
-          <Text style={s.bold}>Backup: foreman's field note (transcribed)</Text>
+          <Text style={s.bold}>Backup: foreman&apos;s field note (transcribed)</Text>
           <Text style={[s.muted, { marginTop: 4 }]}>{d.transcript}</Text>
         </View>
       </Page>

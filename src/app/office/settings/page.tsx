@@ -1,5 +1,6 @@
 import { sql } from "@/lib/db";
 import { CopyLink } from "../ui";
+import ImportRates from "./import";
 import { addProject, company, deleteRate, saveCompany, saveRate, updateProject } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -82,6 +83,7 @@ export default async function Settings() {
       </Section>
 
       <Section title="Rate sheet" sub="Your contract rates. Tagline prices every change order from these, never from guesses.">
+        <ImportRates />
         {KINDS.map(({ kind, title, unit, hint }) => (
           <div key={kind} className="space-y-1">
             <div className="flex items-baseline justify-between px-2">

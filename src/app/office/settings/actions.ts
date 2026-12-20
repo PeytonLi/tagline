@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { officeAllowed } from "@/lib/auth";
+import { z } from "zod";
+import { chat, parseJson } from "@/lib/ai";
 import { sql } from "@/lib/db";
 
 // Server actions are reachable by POST from any route, so each one checks the office login itself.
@@ -57,13 +59,55 @@ export async function saveRate(f: FormData) {
   if (id) {
     await sql`update rate_items set label = ${label}, unit = ${unit}, rate_st = ${st}, rate_ot = ${money(f, "rate_ot")} where id = ${id} and company_id = ${c.id}`;
   } else {
-    // The code is what the AI maps to; derive it from the label so nobody has to invent one.
-    const code = label.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "ITEM";
-    await sql`insert into rate_items (company_id, kind, code, label, unit, rate_st, rate_ot)
-      values (${c.id}, ${kind}, ${code}, ${label}, ${unit}, ${st}, ${money(f, "rate_ot")})
-      on conflict (company_id, code) do update set label = excluded.label, unit = excluded.unit, rate_st = excluded.rate_st, rate_ot = excluded.rate_ot`;
+    await upsertRate(c.id, { kind: kind as Rate["kind"], label, unit, rate_st: st, rate_ot: money(f, "rate_ot") });
   }
   done();
+}
+
+const Rate = z.object({
+  kind: z.enum(["labor", "material", "equipment"]),
+  label: z.string().trim().min(1).max(120),
+  unit: z.string().trim().min(1).max(10),
+  rate_st: z.coerce.number().min(0).max(100_000),
+  rate_ot: z.coerce.number().min(0).max(100_000).nullable().catch(null),
+});
+type Rate = z.infer<typeof Rate>;
+
+// The code is what the AI maps to; derive it from the label so nobody has to invent one.
+const upsertRate = (companyId: string, r: Rate) => {
+  const code = r.label.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "ITEM";
+  return sql`insert into rate_items (company_id, kind, code, label, unit, rate_st, rate_ot)
+    values (${companyId}, ${r.kind}, ${code}, ${r.label}, ${r.unit}, ${r.rate_st}, ${r.rate_ot})
+    on conflict (company_id, code) do update set label = excluded.label, unit = excluded.unit, rate_st = excluded.rate_st, rate_ot = excluded.rate_ot`;
+};
+
+/** Read a photo or pasted text of a contract rate schedule. Returns rows for the office to confirm; saves nothing. */
+export async function readRateSheet(input: { image?: string; text?: string }): Promise<{ items: Rate[]; error?: string }> {
+  await company();
+  if (!input.image && !input.text?.trim()) return { items: [], error: "Add a photo or paste the rates." };
+  if (input.image && (!/^data:image\/(png|jpe?g|webp);base64,/.test(input.image) || input.image.length > 8_000_000)) return { items: [], error: "Use a JPG or PNG under 6 MB." };
+  const ask = `This is a subcontractor's contract rate schedule (labor rates, material unit prices, equipment rates). List every rate.
+Reply with ONLY JSON: {"items":[{"kind":"labor|material|equipment","label":"short plain name, e.g. Journeyman electrician, 3/4\" EMT conduit","unit":"hr for labor and equipment; ft, ea, lb, etc. for materials","rate_st":98,"rate_ot":147}]}
+rate_st is the straight-time (or only) price as a number. rate_ot is the overtime hourly rate for labor if shown, else null. Skip headers, totals and anything that is not a rate.`;
+  try {
+    const { text } = await chat({
+      ticketId: null, step: "rate-sheet", maxTokens: 6000, json: true,
+      messages: [{ role: "user", content: input.image ? [{ type: "text", text: ask }, { type: "image_url", image_url: { url: input.image } }] : `${ask}\n\n"""${input.text!.slice(0, 20_000)}"""` }],
+    });
+    const raw = (parseJson(text) as { items?: unknown[] }).items ?? [];
+    const items = raw.flatMap((r) => { const p = Rate.safeParse(r); return p.success ? [p.data] : []; }).slice(0, 200);
+    return items.length ? { items } : { items, error: "Couldn't find any rates. Try a sharper photo." };
+  } catch {
+    return { items: [], error: "Couldn't read that. Try again or a sharper photo." };
+  }
+}
+
+export async function importRates(items: Rate[]) {
+  const c = await company();
+  const ok = z.array(Rate).max(200).parse(items);
+  for (const r of ok) await upsertRate(c.id, r);
+  done();
+  return ok.length;
 }
 
 export async function deleteRate(f: FormData) {

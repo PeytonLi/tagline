@@ -1,5 +1,5 @@
 import { sql, logEvent } from "@/lib/db";
-import { bad, fileBytes, projectByToken } from "@/lib/http";
+import { bad, captureAllowed, fileBytes, projectByToken } from "@/lib/http";
 import { processTicket } from "@/lib/pipeline";
 
 export const maxDuration = 120;
@@ -17,6 +17,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/c/[token]">) {
     const [dup] = await sql`select id, number, status, question, lines, error from tickets where idempotency_key = ${key}`;
     if (dup) return Response.json(dup);
   }
+  if (!(await captureAllowed(project.id))) return bad("Too many tags from this job in the last hour. Try again later.", 429);
   let audio, photos;
   try {
     audio = await fileBytes(form.get("audio"));

@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect -- effects here sync with browser APIs (recorder, localStorage, IndexedDB, object URLs) */
 
 import { useEffect, useRef, useState } from "react";
 import { plainLine } from "@/lib/pricing";
@@ -8,6 +9,25 @@ type Ticket = { id: string; number: number; status: string; question: string | n
 type Stage = "name" | "capture" | "working" | "review" | "sign" | "done";
 
 const WORKING = ["Listening to your note…", "Writing up the tag…", "Matching your rate sheet…", "Almost done…"];
+const MAX_SECS = 300; // 5-minute cap keeps notes focused and AI costs bounded
+
+// A note recorded with no signal survives closing the tab: it waits in IndexedDB until it's sent.
+type Pending = { key: string; foreman: string; audio: Blob; photos: File[] };
+function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T | undefined> {
+  return new Promise((ok) => {
+    const open = indexedDB.open("tagline", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("pending");
+    open.onerror = () => ok(undefined);
+    open.onsuccess = () => {
+      const r = fn(open.result.transaction("pending", mode).objectStore("pending"));
+      r.onsuccess = () => ok(r.result as T);
+      r.onerror = () => ok(undefined);
+    };
+  });
+}
+const savePending = (p: Pending) => idb("readwrite", (s) => s.put(p, "note"));
+const loadPending = () => idb<Pending>("readonly", (s) => s.get("note"));
+const clearPending = () => idb("readwrite", (s) => s.delete("note"));
 
 function useRecorder() {
   const [rec, setRec] = useState<MediaRecorder | null>(null);
@@ -19,6 +39,9 @@ function useRecorder() {
     const t = setInterval(() => setSecs((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [rec]);
+  useEffect(() => {
+    if (secs >= MAX_SECS) rec?.stop();
+  }, [secs, rec]);
   useEffect(() => {
     if (!blob) return setUrl("");
     const u = URL.createObjectURL(blob);
@@ -70,6 +93,7 @@ function RecordButton({ r, idle, size = "lg" }: { r: ReturnType<typeof useRecord
           <>
             <span className="h-8 w-8 rounded-md bg-white" />
             <span className="mt-2 font-mono text-lg">{clock(r.secs)}</span>
+            {r.secs >= MAX_SECS - 30 && <span className="text-xs">{MAX_SECS - r.secs}s left</span>}
           </>
         ) : (
           <MicIcon className={size === "lg" ? "h-14 w-14" : "h-10 w-10"} />
@@ -157,14 +181,14 @@ function SignaturePad({ onDone, onSkip }: { onDone: (name: string, png: string) 
   );
 }
 
-export default function Capture({ token, project, gc }: { token: string; project: string; gc: string }) {
+export default function Capture({ token, project, gc, bot, signTicket }: { token: string; project: string; gc: string; bot: string | null; signTicket: string | null }) {
   const note = useRecorder();
   const answer = useRecorder();
   const [foreman, setForeman] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const [thumbs, setThumbs] = useState<string[]>([]);
-  const [ticket, setTicket] = useState<Ticket | null>(null);
-  const [stage, setStage] = useState<Stage>("capture");
+  const [ticket, setTicket] = useState<Ticket | null>(signTicket ? ({ id: signTicket } as Ticket) : null);
+  const [stage, setStage] = useState<Stage>(signTicket ? "sign" : "capture");
   const [step, setStep] = useState(0);
   const [err, setErr] = useState("");
   const key = useRef("");
@@ -172,8 +196,27 @@ export default function Capture({ token, project, gc }: { token: string; project
   useEffect(() => {
     const n = localStorage.getItem("tagline.foreman") ?? "";
     setForeman(n);
+    if (signTicket) return; // opened from Telegram to collect a signature
     if (!n) setStage("name");
+    // A note that never made it out last time: restore it and send it as soon as we're online.
+    loadPending().then((p) => {
+      if (!p) return;
+      key.current = p.key;
+      note.setBlob(p.audio);
+      setPhotos(p.photos);
+      if (navigator.onLine) setResume(true);
+      else setErr("Your last note is saved on this phone. It sends when you have signal.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [resume, setResume] = useState(false);
+  useEffect(() => {
+    if (resume && note.blob) {
+      setResume(false);
+      submit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resume, note.blob]);
 
   useEffect(() => {
     const urls = photos.map((p) => URL.createObjectURL(p));
@@ -195,10 +238,10 @@ export default function Capture({ token, project, gc }: { token: string; project
     return j;
   }
 
-  // ponytail: the recording is held in memory and retried with the same idempotency key; persist to IndexedDB if foremen close the tab offline.
   async function submit() {
     if (!note.blob) return;
     key.current ||= crypto.randomUUID();
+    await savePending({ key: key.current, foreman, audio: note.blob, photos });
     const f = new FormData();
     f.append("key", key.current);
     f.append("foreman", foreman);
@@ -208,10 +251,11 @@ export default function Capture({ token, project, gc }: { token: string; project
     setStage("working");
     try {
       setTicket(await post(`/api/c/${token}`, f));
+      await clearPending();
       setStage("review");
-    } catch {
+    } catch (e) {
       setStage("capture");
-      setErr("No signal? Your recording is saved. Tap Send again when you're back online.");
+      setErr(navigator.onLine && (e as Error).message !== "Connection problem" ? (e as Error).message : "No signal? Your note is saved on this phone. It sends by itself when you're back online.");
     }
   }
 
@@ -251,6 +295,7 @@ export default function Capture({ token, project, gc }: { token: string; project
   }
 
   function reset() {
+    clearPending();
     note.setBlob(null);
     answer.setBlob(null);
     setPhotos([]);
@@ -303,6 +348,14 @@ export default function Capture({ token, project, gc }: { token: string; project
 
           <div className="rise rise-2">
             <RecordButton r={note} idle="Tap to record" />
+            {!note.blob && !note.recording && (
+              <button
+                onClick={async () => note.setBlob(await (await fetch("/samples/lobby-lights.mp3")).blob())}
+                className="mx-auto mt-2 block text-sm font-semibold text-ink-faint underline"
+              >
+                No mic? Try a sample note
+              </button>
+            )}
           </div>
 
           <details className="more rise rise-3 card px-5">
@@ -321,11 +374,16 @@ export default function Capture({ token, project, gc }: { token: string; project
                 🗣️ <b className="text-ink">Who asked</b> you to do it
               </li>
               <li className="pt-2 text-sm">English or Spanish is fine.</li>
-              <li className="pt-1">
-                <label className="cursor-pointer text-sm font-semibold underline">
-                  Upload a recording instead
+              <li className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm font-semibold">
+                <label className="cursor-pointer underline">
+                  Upload a recording
                   <input type="file" accept="audio/*" className="sr-only" onChange={(e) => e.target.files?.[0] && note.setBlob(e.target.files[0])} />
                 </label>
+                {bot && (
+                  <a href={`https://t.me/${bot}?start=${token}`} className="underline">
+                    Use Telegram instead
+                  </a>
+                )}
               </li>
             </ul>
           </details>

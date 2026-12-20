@@ -3,7 +3,7 @@ import { sql } from "@/lib/db";
 import { loadRates } from "@/lib/pipeline";
 import { priceTicket, usd, type Line, type RateItem } from "@/lib/pricing";
 import { STATUS, ago } from "@/lib/status";
-import { CopyLink } from "./ui";
+import { CopyLink, Live } from "./ui";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ export default async function Office() {
       c.number as cor_no, (c.totals->>'total_cents')::int as sent_cents, c.sent_at, c.decided_at, c.followup_count,
       (select coalesce(sum(cost_usd), 0)::float8 from ai_calls a where a.ticket_id = t.id) as ai_cost
     from tickets t join projects p on p.id = t.project_id join companies co on co.id = p.company_id
-    left join cors c on c.ticket_id = t.id order by t.created_at desc limit 200`;
+    left join cors c on c.ticket_id = t.id and c.superseded_at is null order by t.created_at desc limit 200`;
   const projects = await sql`select name, capture_token from projects order by created_at`;
 
   const rates = new Map<string, RateItem[]>();
@@ -41,7 +41,7 @@ export default async function Office() {
     { label: "Approved", value: group(["approved"]).length, money: sum(group(["approved"])), accent: "text-go" },
   ];
 
-  const List = ({ title, items }: { title: string; items: typeof tickets }) =>
+  const list = (title: string, items: typeof tickets) =>
     items.length === 0 ? null : (
       <section className="space-y-3">
         <h2 className="font-display text-sm font-bold tracking-[0.15em] text-ink-faint uppercase">{title}</h2>
@@ -68,6 +68,7 @@ export default async function Office() {
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-8 px-5 py-8">
+      <Live latest={tickets[0] ? { id: tickets[0].id, text: `${tickets[0].foreman_name ?? "Foreman"}: ${tickets[0].summary ?? "processing…"} · ${usd(tickets[0].total)}` } : null} />
       <section className="grid grid-cols-3 gap-3">
         {big.map((s, i) => (
           <div key={s.label} className={`card rise rise-${i + 2} p-4 md:p-6`}>
@@ -88,9 +89,9 @@ export default async function Office() {
         </section>
       ) : (
         <>
-          <List title="Needs you" items={needsYou} />
-          <List title="Waiting on GC" items={waiting} />
-          <List title="Done" items={done} />
+          {list("Needs you", needsYou)}
+          {list("Waiting on GC", waiting)}
+          {list("Done", done)}
         </>
       )}
 

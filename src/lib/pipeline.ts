@@ -14,7 +14,7 @@ export async function loadRates(companyId: string): Promise<RateItem[]> {
  * Run the AI pipeline on a ticket: transcribe new audio (appending answers to the transcript),
  * caption new photos, extract line items, and decide whether to ask the foreman a question.
  */
-export async function processTicket(ticketId: string, newAudioId?: string, isAnswer = false) {
+export async function processTicket(ticketId: string, newAudioId?: string, isAnswer = false, overwriteEdits = false) {
   const [t] = await sql`select t.*, p.name as project_name, p.gc_name, p.company_id
     from tickets t join projects p on p.id = t.project_id where t.id = ${ticketId}`;
   try {
@@ -46,14 +46,16 @@ export async function processTicket(ticketId: string, newAudioId?: string, isAns
       photoNotes: photos.map((p) => p.caption as string),
       ctx: { project: t.project_name, gc: t.gc_name },
     });
-    const lines = toLines(extraction, transcript, rates);
+    // Office edits win: a foreman's late answer must not silently replace lines the office already fixed.
+    const keep = t.office_edited && !overwriteEdits;
+    const lines = keep ? t.lines : toLines(extraction, transcript, rates);
     const [{ n: asked }] = await sql`select count(*)::int as n from events where ticket_id = ${ticketId} and type = 'question_asked'`;
     const ask = extraction.question && asked < MAX_QUESTIONS ? extraction.question : null;
-    await sql`update tickets set extraction = ${sql.json(extraction as never)}, lines = ${sql.json(lines as never)},
+    await sql`update tickets set extraction = ${sql.json(extraction as never)}, lines = ${sql.json(lines as never)}, office_edited = ${keep},
       language = ${extraction.language}, question = ${ask}, status = ${ask ? "needs_info" : "ready"}, error = null, updated_at = now()
       where id = ${ticketId}`;
     if (ask) await logEvent(ticketId, "question_asked", { question: ask });
-    await logEvent(ticketId, "extracted", { lines: lines.length, problems });
+    await logEvent(ticketId, keep ? "extracted_kept_edits" : "extracted", { lines: lines.length, problems });
   } catch (e) {
     // Keep the audio and photos; the office can still review and enter lines by hand.
     await sql`update tickets set status = 'failed', error = ${String(e).slice(0, 500)}, updated_at = now() where id = ${ticketId}`;

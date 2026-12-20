@@ -22,3 +22,11 @@ export async function foremanTicket(token: string, id: string) {
   const [t] = await sql`select t.id from tickets t join projects p on p.id = t.project_id where t.id = ${id} and p.capture_token = ${token}`;
   return t ?? null;
 }
+
+// ponytail: per-project hourly cap in Postgres; move to a real rate limiter if links get shared publicly at scale.
+const CAPTURES_PER_HOUR = 30;
+/** Stops a leaked foreman link from burning AI credits. */
+export async function captureAllowed(projectId: string) {
+  const [{ n }] = await sql`select count(*)::int as n from tickets where project_id = ${projectId} and created_at > now() - interval '1 hour'`;
+  return n < CAPTURES_PER_HOUR;
+}

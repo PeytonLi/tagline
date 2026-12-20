@@ -14,6 +14,8 @@ const EVENT: Record<string, string> = {
   answer_transcribed: "Foreman answered the question",
   question_asked: "Asked the foreman a question",
   extracted: "Line items written up",
+  extracted_kept_edits: "Re-read the note, kept the office's edits",
+  revising: "Office started a revision",
   pipeline_failed: "AI step failed",
   tag_signed: "GC super signed the tag",
   lines_edited: "Office edited the lines",
@@ -35,7 +37,7 @@ export default async function TicketPage(props: PageProps<"/office/t/[id]">) {
     sql`select step, requested_model, served_model, latency_ms, cost_usd::float8, ok, error from ai_calls where ticket_id = ${id} order by id`,
     sql`select type, payload, created_at from events where ticket_id = ${id} order by id`,
     sql`select to_email, subject, status, created_at from emails where ticket_id = ${id} order by id`,
-    sql`select number, gc_token, pdf_media_id, pdf_sha256, sent_at, next_followup_at, followup_count, decision, decided_by, decided_at, decided_ip, dispute_reason from cors where ticket_id = ${id}`,
+    sql`select number, gc_token, pdf_media_id, pdf_sha256, sent_at, next_followup_at, followup_count, decision, decided_by, decided_at, decided_ip, dispute_reason from cors where ticket_id = ${id} and superseded_at is null`,
   ]);
   const x = t.extraction ?? {};
   const st = STATUS[t.status];
@@ -79,7 +81,7 @@ export default async function TicketPage(props: PageProps<"/office/t/[id]">) {
       {cor?.decision === "disputed" && (
         <div className="rounded-2xl bg-stop-soft p-4 text-stop">
           <p className="font-semibold">
-            Disputed by {cor.decided_by} on {when(cor.decided_at)}
+            {t.status === "disputed" ? "Disputed" : "Revising: disputed"} by {cor.decided_by} on {when(cor.decided_at)}
           </p>
           <p className="mt-1">“{cor.dispute_reason}”</p>
         </div>
@@ -107,6 +109,8 @@ export default async function TicketPage(props: PageProps<"/office/t/[id]">) {
         company={{ material_markup_pct: t.material_markup_pct, overhead_profit_pct: t.overhead_profit_pct }}
         gcName={t.gc_name}
         pdfId={cor?.pdf_media_id ?? null}
+        edited={t.office_edited}
+        revising={cor?.decision === "disputed" && t.status === "ready" ? { note: t.gc_note ?? "", gcPerson: cor.decided_by } : null}
       />
 
       <section className="card space-y-4 p-5">

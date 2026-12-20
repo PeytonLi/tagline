@@ -54,6 +54,9 @@ create table if not exists tickets (
   signed_at timestamptz,
   signature_media_id uuid,
   idempotency_key text unique,
+  office_edited boolean not null default false, -- AI re-runs keep office edits
+  gc_note text,              -- note to the GC sent with a revision (AI-drafted after a dispute)
+  telegram_chat_id bigint,   -- set when the tag came in through the Telegram bot
   error text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -71,8 +74,10 @@ create table if not exists media (
 
 create table if not exists cors (
   id uuid primary key default gen_random_uuid(),
-  ticket_id uuid not null unique references tickets(id) on delete cascade,
+  ticket_id uuid not null references tickets(id) on delete cascade,
   number text not null,
+  revision int not null default 0,  -- 0 = original, 1+ = resent after a dispute
+  superseded_at timestamptz,        -- set when a newer revision replaces this one
   totals jsonb not null,
   pdf_media_id uuid references media(id),
   pdf_sha256 text not null,
@@ -85,6 +90,18 @@ create table if not exists cors (
   decided_at timestamptz,
   decided_ip text,
   dispute_reason text
+);
+
+create unique index if not exists cors_one_live_per_ticket on cors(ticket_id) where superseded_at is null;
+
+-- Telegram bot: which project a chat is bound to, and the tag/photos in progress
+create table if not exists telegram_chats (
+  chat_id bigint primary key,
+  project_id uuid not null references projects(id) on delete cascade,
+  foreman_name text,
+  ticket_id uuid references tickets(id) on delete set null,
+  photo_ids uuid[] not null default '{}',
+  updated_at timestamptz not null default now()
 );
 
 create table if not exists ai_calls (
