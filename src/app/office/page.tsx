@@ -7,7 +7,7 @@ import { CopyLink, Live } from "./ui";
 
 export const dynamic = "force-dynamic";
 
-const NEEDS_YOU = ["needs_info", "ready", "failed", "captured"];
+const NEEDS_YOU = ["needs_info", "ready", "failed", "captured", "disputed"];
 
 export default async function Office() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,7 +27,7 @@ export default async function Office() {
   const sum = (ts: typeof tickets) => ts.reduce((a, t) => a + t.total, 0);
   const needsYou = group(NEEDS_YOU);
   const waiting = group(["sent"]);
-  const done = group(["approved", "disputed"]);
+  const done = group(["approved"]);
 
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   const sent = tickets.filter((t) => t.sent_at);

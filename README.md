@@ -4,6 +4,8 @@
 
 **Live:** https://tagline-57z5.onrender.com · foreman app: [/c/demo-riverside](https://tagline-57z5.onrender.com/c/demo-riverside) · office: [/office](https://tagline-57z5.onrender.com/office) (judges: login details in the submission form)
 
+![Landing: a voice note becomes a priced, approved change order](docs/landing.png)
+
 Built for the Fireworks AI Ultra-fast Buildathon (Startup track, open-weight models only). Full product plan: [PRD.md](PRD.md).
 
 ## Why
@@ -21,6 +23,8 @@ Specialty subcontractors wait an average of **22 days** from a signed field time
 | Price | Quantities × contract rate sheet, material markup, overhead & profit, in integer cents. **Plain code, no LLM** | none |
 | Send | PDF (lines, quotes, signed tag, photos, transcript) + email + no-login approve/dispute link. SHA-256 of the PDF recorded with the decision | none |
 | Follow up | Reminders on day 3, 7, 14, then escalate to the office | none |
+| Dispute reply | When a GC disputes, **Revise & resend** drafts a reply from the evidence on file (on-site signature, who directed the work, photo captions, the foreman's own words). The office edits lines and note, and Tagline sends **COR-003 Rev 1**; the old GC link redirects to the new one | Nexus `auto` |
+| Rate sheet import | Snap a photo of the contract's rate schedule (or paste it); the AI lists every rate, the office unchecks anything wrong and saves | Nexus `auto` (vision) |
 
 Every model call is logged to `ai_calls` with requested model, **served model** (what Nexus picked), latency, tokens and cost, and shown on each ticket's page.
 
@@ -34,6 +38,18 @@ Failure handling: Fireworks calls retry once, then fall back to a pinned open mo
 | Office | `/office` | See what needs review, what's waiting on the GC, and what's approved. Open a tag, fix anything highlighted, press **Send**. |
 | Office | `/office/settings` | Add projects (each gets a foreman link to text out), edit the rate sheet, markup and overhead, and the email that gets approve/dispute notices. |
 | GC | `/gc/<token>` (from the email) | One amount, **Approve** or **Dispute**. No account. |
+
+<p>
+<img src="docs/foreman.png" width="24%" alt="Foreman: one button to record">
+<img src="docs/gc.png" width="24%" alt="GC: approve or dispute">
+<img src="docs/revise.png" width="49%" alt="Office: revise a disputed change order with an AI-drafted reply">
+</p>
+
+![Office dashboard](docs/office.png)
+
+**Telegram (optional):** set `TELEGRAM_BOT_TOKEN` and foremen can tap **Use Telegram instead** on their link. They send a voice note and photos in the chat, get the priced tag back, reply to any question there, and tap **Get it signed** to collect the GC super's signature. When the office sends it, and when the GC approves or disputes, the foreman gets a message.
+
+**Try it without a mic:** the foreman page has **No mic? Try a sample note**, which loads a real 11-second note and runs the full pipeline.
 
 Design rule: each screen has one main action; details (transcript, history, AI model log, markup breakdown) are behind expandable sections.
 
@@ -72,6 +88,7 @@ Environment variables (see `.env.example`):
 | `CRON_SECRET` | Bearer token for `POST /api/cron` (hourly follow-up sweep, scheduled with Supabase `pg_cron` + `pg_net`: `select cron.schedule('tagline-followups', '0 * * * *', $$select net.http_post(url := '<APP_URL>/api/cron', headers := '{"Authorization": "Bearer <CRON_SECRET>"}'::jsonb)$$);`) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Without a key, emails are stored in the in-app outbox and shown on the ticket page. With Resend's shared `onboarding@resend.dev` sender, mail only reaches the Resend account owner; verify a domain to email real GCs |
 | `TAGLINE_MODEL` | Optional. Override `auto` with a pinned model |
+| `TELEGRAM_BOT_TOKEN` | Optional. Token from @BotFather. The webhook is registered on startup (needs an https `APP_URL` or Render's `RENDER_EXTERNAL_URL`) |
 
 ## Smoke test and demo data
 
@@ -82,7 +99,7 @@ npx tsx --env-file=.env.local scripts/seed-demo.mts https://tagline-57z5.onrende
 
 `smoke.mts` runs the full AI pipeline against the database and prints the extraction plus each model call (served model, latency, cost). Measured: ~8 s end to end, under $0.01 per field note.
 
-`seed-demo.mts` wipes all tickets and pushes the voice notes in `eval/audio/` (synthesized with Windows speech) through the **live** pipeline, then signs, sends and approves some of them, so the dashboard shows every state.
+`seed-demo.mts` wipes all tickets and pushes the voice notes in `eval/audio/` (synthesized with Windows speech) through the **live** pipeline, then signs, sends, approves and disputes some of them, so the dashboard shows every state (numbering restarts at COR-001).
 
 ## Evaluation
 
@@ -110,5 +127,6 @@ Why `auto` in production: it is 2.6× faster than pinned DeepSeek at the same li
 
 - One shared office login per deployment; no per-user accounts yet.
 - Files are stored in Postgres (`bytea`). Fine for voice notes and phone photos; move to object storage at scale.
-- The foreman's recording is held in memory and retried on reconnect; closing the tab while offline loses it.
+- Offline: a note recorded with no signal is kept in the phone's IndexedDB and sent automatically when the link is reopened online. Background sync while the tab is closed is not implemented.
+- Abuse: each foreman link is capped at 30 tags per hour and 5-minute notes; links are unguessable but not tied to a person.
 - Pricing supports straight time and overtime; double time, per diem and crew-mix rules are not modeled yet.
