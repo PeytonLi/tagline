@@ -3,13 +3,16 @@ import { sql } from "./db";
 
 // Telegram Bot API: free, works on any Android/iPhone, voice notes and photos built in.
 // Token comes from the env var, or from the locked app_secrets table (so it can be set without redeploying).
-let cached: string | null | undefined;
+let cached: string | undefined; // only a found token is cached, so a failed lookup is retried
 async function token() {
-  if (cached === undefined) {
-    cached = process.env.TELEGRAM_BOT_TOKEN || null;
-    if (!cached) [{ value: cached } = { value: null }] = await sql`select value from app_secrets where key = 'TELEGRAM_BOT_TOKEN'`.catch(() => []);
+  if (!cached) {
+    cached = process.env.TELEGRAM_BOT_TOKEN || undefined;
+    if (!cached) {
+      const [row] = await sql`select value from app_secrets where key = 'TELEGRAM_BOT_TOKEN'`.catch((e) => (console.error("telegram token lookup", e), []));
+      cached = row?.value;
+    }
   }
-  return cached;
+  return cached ?? null;
 }
 export const tgEnabled = async () => !!(await token());
 /** Webhook secret derived from the bot token, so there is no extra env var to manage. */
@@ -43,9 +46,9 @@ export async function tgNotify(chatId: number | string, text: string, extra: obj
 
 export const tgEsc = (s: unknown) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 
-let username: string | null | undefined;
-/** The bot's @username, for the "Use Telegram" deep link. Cached after the first lookup. */
+let username: string | undefined;
+/** The bot's @username, for the "Use Telegram" deep link. Cached once found. */
 export async function tgUsername() {
-  if (username === undefined) username = (await tgEnabled()) ? ((await tg("getMe", {}).catch(() => null))?.username ?? null) : null;
-  return username;
+  if (!username && (await tgEnabled())) username = (await tg("getMe", {}).catch((e) => (console.error("telegram getMe", e), null)))?.username;
+  return username ?? null;
 }
