@@ -88,7 +88,7 @@ Environment variables (see `.env.example`):
 | `CRON_SECRET` | Bearer token for `POST /api/cron` (hourly follow-up sweep, scheduled with Supabase `pg_cron` + `pg_net`: `select cron.schedule('tagline-followups', '0 * * * *', $$select net.http_post(url := '<APP_URL>/api/cron', headers := '{"Authorization": "Bearer <CRON_SECRET>"}'::jsonb)$$);`) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Without a key, emails are stored in the in-app outbox and shown on the ticket page. With Resend's shared `onboarding@resend.dev` sender, mail only reaches the Resend account owner; verify a domain to email real GCs |
 | `TAGLINE_MODEL` | Optional. Override `auto` with a pinned model |
-| `TELEGRAM_BOT_TOKEN` | Optional. Token from @BotFather. The webhook is registered on startup (needs an https `APP_URL` or Render's `RENDER_EXTERNAL_URL`) |
+| `TELEGRAM_BOT_TOKEN` | Optional. Token from @BotFather (or a row in the `app_secrets` table). The webhook is registered on startup (needs an https `APP_URL` or Render's `RENDER_EXTERNAL_URL`) |
 
 ## Smoke test and demo data
 

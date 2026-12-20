@@ -104,6 +104,9 @@ create table if not exists telegram_chats (
   updated_at timestamptz not null default now()
 );
 
+-- Secrets the app can read without a redeploy (e.g. TELEGRAM_BOT_TOKEN). Env vars take precedence.
+create table if not exists app_secrets (key text primary key, value text not null, updated_at timestamptz not null default now());
+
 create table if not exists ai_calls (
   id bigserial primary key,
   ticket_id uuid references tickets(id) on delete cascade,

@@ -1,13 +1,22 @@
 import { createHash } from "node:crypto";
+import { sql } from "./db";
 
 // Telegram Bot API: free, works on any Android/iPhone, voice notes and photos built in.
-const token = () => process.env.TELEGRAM_BOT_TOKEN;
-export const tgEnabled = () => !!token();
+// Token comes from the env var, or from the locked app_secrets table (so it can be set without redeploying).
+let cached: string | null | undefined;
+async function token() {
+  if (cached === undefined) {
+    cached = process.env.TELEGRAM_BOT_TOKEN || null;
+    if (!cached) [{ value: cached } = { value: null }] = await sql`select value from app_secrets where key = 'TELEGRAM_BOT_TOKEN'`.catch(() => []);
+  }
+  return cached;
+}
+export const tgEnabled = async () => !!(await token());
 /** Webhook secret derived from the bot token, so there is no extra env var to manage. */
-export const tgSecret = () => createHash("sha256").update(`tagline-webhook:${token()}`).digest("hex").slice(0, 40);
+export const tgSecret = async () => createHash("sha256").update(`tagline-webhook:${await token()}`).digest("hex").slice(0, 40);
 
 export async function tg(method: string, body: object) {
-  const res = await fetch(`https://api.telegram.org/bot${token()}/${method}`, {
+  const res = await fetch(`https://api.telegram.org/bot${await token()}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -21,14 +30,14 @@ export async function tg(method: string, body: object) {
 /** Download a file the user sent (voice note or photo). */
 export async function tgFile(fileId: string) {
   const f = await tg("getFile", { file_id: fileId });
-  const res = await fetch(`https://api.telegram.org/file/bot${token()}/${f.file_path}`);
+  const res = await fetch(`https://api.telegram.org/file/bot${await token()}/${f.file_path}`);
   if (!res.ok) throw new Error(`telegram download ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
 }
 
 /** Best-effort message to a chat; never breaks the caller. */
 export async function tgNotify(chatId: number | string, text: string, extra: object = {}) {
-  if (!tgEnabled()) return;
+  if (!(await tgEnabled())) return;
   await tg("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", ...extra }).catch(() => {});
 }
 
@@ -37,6 +46,6 @@ export const tgEsc = (s: unknown) => String(s ?? "").replace(/[&<>]/g, (c) => ({
 let username: string | null | undefined;
 /** The bot's @username, for the "Use Telegram" deep link. Cached after the first lookup. */
 export async function tgUsername() {
-  if (username === undefined) username = tgEnabled() ? ((await tg("getMe", {}).catch(() => null))?.username ?? null) : null;
+  if (username === undefined) username = (await tgEnabled()) ? ((await tg("getMe", {}).catch(() => null))?.username ?? null) : null;
   return username;
 }

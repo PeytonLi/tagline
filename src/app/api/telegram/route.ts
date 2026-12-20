@@ -17,7 +17,7 @@ type Msg = { chat: { id: number }; from?: { first_name?: string; last_name?: str
  * Telegram retries slow webhooks, so we answer 200 immediately and do the work in after().
  */
 export async function POST(req: Request) {
-  if (!tgEnabled() || req.headers.get("x-telegram-bot-api-secret-token") !== tgSecret()) return new Response("forbidden", { status: 403 });
+  if (!(await tgEnabled()) || req.headers.get("x-telegram-bot-api-secret-token") !== (await tgSecret())) return new Response("forbidden", { status: 403 });
   const update = await req.json();
   const msg: Msg | undefined = update.message;
   if (msg) after(() => handle(msg).catch((e) => tgNotify(msg.chat.id, `Something went wrong on our side. Your note is saved; the office will see it. (${tgEsc(String(e).slice(0, 120))})`)));
