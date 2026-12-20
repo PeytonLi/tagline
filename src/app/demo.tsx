@@ -67,6 +67,11 @@ export default function Demo() {
 
       {/* the tag it becomes */}
       <div className={`tag card mt-2 rotate-[1.5deg] px-6 pt-12 pb-6 transition-all duration-500 ${t >= 34 ? "opacity-100" : "translate-y-3 opacity-0"}`}>
+          {approved && (
+        <div className="pop pointer-events-none absolute top-6 right-3 rotate-[-12deg] bg-card/70 rounded-lg border-4 border-go px-3 py-1 font-display text-xl font-extrabold tracking-widest text-go uppercase opacity-80">
+          Approved
+        </div>
+      )}
         <p className="text-center font-display text-xs font-bold tracking-[0.2em] text-ink-faint uppercase">Change order · COR-001</p>
         <p className="mt-2 text-center font-semibold">Added 6 LED troffers in the Level 1 lobby at the GC PM&apos;s request.</p>
         <ul className="mt-4 divide-y divide-dashed divide-line border-t border-dashed border-line text-sm">
@@ -82,11 +87,6 @@ export default function Demo() {
           <span className="font-display text-2xl font-extrabold tabular-nums">{money(TOTAL * counting)}</span>
         </div>
       </div>
-      {approved && (
-        <div className="pop pointer-events-none absolute right-2 bottom-16 rotate-[-12deg] rounded-lg border-4 border-go px-3 py-1 font-display text-2xl font-extrabold tracking-widest text-go uppercase opacity-80">
-          Approved
-        </div>
-      )}
     </div>
   );
 }
