@@ -54,7 +54,7 @@ Rules:
   Convert time ranges to hours (e.g. "seven to eleven thirty" = 4.5). Count overtime only if the foreman says overtime/OT/time and a half/after hours, or a worker exceeds 8 hours.
   "me" or "I" means the foreman (code FOREMAN) unless they say their trade class.
 - If something needed to bill is missing (crew size, hours, quantity of a material mentioned, who authorized it), list it in "missing" and write ONE short, friendly "question" to the foreman in the same language they spoke. Otherwise question = null.
-- summary: 1-2 sentence professional scope description in English for the general contractor.
+- summary: ONE short sentence (max 15 words) in English saying what was done and where, e.g. "Relocated 4 outlets in Room 204 at the GC super's request." No crew or hours in the summary.
 
 Reply with ONLY a JSON object:
 {"language":"en|es|mixed","summary":"...","location":"... or null","authorized_by":"name/role or null","work_date":"as said, or null",
@@ -71,12 +71,13 @@ export async function extract(opts: {
   rates: RateItem[];
   photoNotes: string[];
   ctx: { project: string; gc: string };
+  model?: string; // evals pin a model; production uses Nexus auto
 }) {
   const messages = [{ role: "user" as const, content: prompt(opts.transcript, opts.rates, opts.photoNotes, opts.ctx) }];
   let problems: string[] = [];
   let result: Extraction | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { text } = await chat({ ticketId: opts.ticketId, step: attempt ? "extract-retry" : "extract", messages, json: true, maxTokens: 3000 });
+    const { text } = await chat({ ticketId: opts.ticketId, step: attempt ? "extract-retry" : "extract", messages, json: true, maxTokens: 3000, model: opts.model });
     problems = [];
     try {
       const parsed = Extraction.safeParse(parseJson(text));
@@ -129,7 +130,7 @@ export async function describePhoto(ticketId: string, dataUrl: string) {
   const { text } = await chat({
     ticketId,
     step: "photo",
-    maxTokens: 300,
+    maxTokens: 1500,
     messages: [
       {
         role: "user",

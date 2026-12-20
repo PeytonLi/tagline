@@ -1,0 +1,112 @@
+[
+  {
+    "id": "basic-relocate",
+    "note": "Basic job: foreman + apprentice, two materials, new receptacles",
+    "transcript": "Riverside Medical, level 2. Super Mike asked us to add 4 new duplex receptacles in room 204. Me and one apprentice, about three and a half hours each. Used 40 feet of three quarter EMT and 4 square boxes with mud rings.",
+    "expect": {
+      "labor": [{ "code": "FOREMAN", "workers": 1, "hours_st": 3.5, "hours_ot": 0 }, { "code": "APPRENTICE", "workers": 1, "hours_st": 3.5, "hours_ot": 0 }],
+      "materials": [{ "code": "REC-DUP", "qty": 4 }, { "code": "EMT-075", "qty": 40 }, { "code": "BOX-4SQ", "qty": 4 }],
+      "equipment": [],
+      "ask": false
+    }
+  },
+  {
+    "id": "saturday-overtime",
+    "note": "Time range to hours, all overtime, equipment",
+    "transcript": "Saturday work, Sarah the GC's PM asked for it. Two journeymen worked from seven to five thirty, all of it overtime, installing six 2 by 4 LED troffers in the lobby. We had the scissor lift the whole time, ten and a half hours.",
+    "expect": {
+      "labor": [{ "code": "JOURNEYMAN", "workers": 2, "hours_st": 0, "hours_ot": 10.5 }],
+      "materials": [{ "code": "LIGHT-2X4", "qty": 6 }],
+      "equipment": [{ "code": "LIFT-SCISSOR", "hours": 10.5 }],
+      "ask": false
+    }
+  },
+  {
+    "id": "spanish",
+    "note": "Spanish note; 'yo' is the foreman, 'oficial' is a journeyman",
+    "transcript": "Estamos en el tercer piso. El superintendente nos pidió agregar tres GFCI en el cuarto de descanso. Yo y un oficial trabajamos cuatro horas cada uno. Usamos sesenta pies de cable MC doce dos.",
+    "expect": {
+      "labor": [{ "code": "FOREMAN", "workers": 1, "hours_st": 4, "hours_ot": 0 }, { "code": "JOURNEYMAN", "workers": 1, "hours_st": 4, "hours_ot": 0 }],
+      "materials": [{ "code": "REC-GFCI", "qty": 3 }, { "code": "MC-122", "qty": 60 }],
+      "equipment": [],
+      "ask": false
+    }
+  },
+  {
+    "id": "missing-hours",
+    "note": "No hours given: must ask, must not invent hours",
+    "transcript": "GC told us to add a GFCI by the sink in unit 12. Me and an apprentice did it. Used one GFCI and fifteen feet of MC cable.",
+    "expect": {
+      "labor": "skip",
+      "materials": [{ "code": "REC-GFCI", "qty": 1 }, { "code": "MC-122", "qty": 15 }],
+      "equipment": [],
+      "ask": true
+    }
+  },
+  {
+    "id": "core-drill",
+    "note": "Equipment + labor, inspector-driven rework",
+    "transcript": "Inspector made us move the sleeves on level 3 so we had to core four new holes through the slab. One journeyman, two hours, and the core drill for two hours. Super Dana okayed it.",
+    "expect": {
+      "labor": [{ "code": "JOURNEYMAN", "workers": 1, "hours_st": 2, "hours_ot": 0 }],
+      "materials": [],
+      "equipment": [{ "code": "CORE-DRILL", "hours": 2 }],
+      "ask": false
+    }
+  },
+  {
+    "id": "spanglish",
+    "note": "Mixed English/Spanish within one sentence",
+    "transcript": "Mike the super signed off. Pulled three hundred feet of number twelve THHN y cien pies de EMT de media pulgada, three journeymen, seis horas cada uno.",
+    "expect": {
+      "labor": [{ "code": "JOURNEYMAN", "workers": 3, "hours_st": 6, "hours_ot": 0 }],
+      "materials": [{ "code": "THHN-12", "qty": 300 }, { "code": "EMT-050", "qty": 100 }],
+      "equipment": [],
+      "ask": false
+    }
+  },
+  {
+    "id": "off-sheet-item",
+    "note": "Floor boxes are not on the rate sheet: code must be null (office prices it), not mapped to a wrong item",
+    "transcript": "Super Dana asked us to add two floor boxes in the conference room, those aren't on our usual list. Also twenty feet of half inch EMT. One journeyman, three hours.",
+    "expect": {
+      "labor": [{ "code": "JOURNEYMAN", "workers": 1, "hours_st": 3, "hours_ot": 0 }],
+      "materials": [{ "code": null, "qty": 2 }, { "code": "EMT-050", "qty": 20 }],
+      "equipment": [],
+      "ask": false
+    }
+  },
+  {
+    "id": "over-eight-hours",
+    "note": "10-hour day: 8 straight + 2 overtime per worker",
+    "transcript": "Drywall crew hit our conduit, super told us to fix it. Foreman and an apprentice, ten hours each yesterday. Replaced eighty feet of three quarter EMT and six boxes.",
+    "expect": {
+      "labor": [{ "code": "FOREMAN", "workers": 1, "hours_st": 8, "hours_ot": 2 }, { "code": "APPRENTICE", "workers": 1, "hours_st": 8, "hours_ot": 2 }],
+      "materials": [{ "code": "EMT-075", "qty": 80 }, { "code": "BOX-4SQ", "qty": 6 }],
+      "equipment": [],
+      "ask": false
+    }
+  },
+  {
+    "id": "reused-material",
+    "note": "Fixtures were reused: must NOT bill new troffers",
+    "transcript": "GC super Mike asked us to move twelve light fixtures to the new ceiling grid. We reused the same troffers, no new fixtures. Two apprentices from seven to eleven thirty.",
+    "expect": {
+      "labor": [{ "code": "APPRENTICE", "workers": 2, "hours_st": 4.5, "hours_ot": 0 }],
+      "materials": [],
+      "equipment": [],
+      "ask": false
+    }
+  },
+  {
+    "id": "missing-crew",
+    "note": "Hours given but not who worked: must ask",
+    "transcript": "Owner's rep wanted three more duplex outlets in the hallway. Took about five hours. Used fifty feet of MC.",
+    "expect": {
+      "labor": "skip",
+      "materials": [{ "code": "REC-DUP", "qty": 3 }, { "code": "MC-122", "qty": 50 }],
+      "equipment": [],
+      "ask": true
+    }
+  }
+]

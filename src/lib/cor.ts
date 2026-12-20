@@ -19,10 +19,13 @@ export async function loadTicketBundle(ticketId: string) {
   return { t, rates, ...priced };
 }
 
+/** Escape anything user- or model-written before it goes into email HTML. */
+export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const emailShell = (body: string) =>
-  `<div style="font-family:Arial,sans-serif;max-width:560px;color:#1c1917;line-height:1.5">${body}<p style="color:#a8a29e;font-size:12px;margin-top:28px">Sent with Tagline · change orders priced and documented the same day</p></div>`;
+  `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;color:#1d1a16;line-height:1.5;font-size:16px">${body}<p style="color:#9a9184;font-size:12px;margin-top:28px">Sent with Tagline</p></div>`;
 const button = (href: string, label: string) =>
-  `<a href="${href}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">${label}</a>`;
+  `<a href="${href}" style="display:inline-block;background:#ff5a1f;color:#fff;padding:14px 24px;border-radius:14px;text-decoration:none;font-weight:bold;font-size:17px">${label}</a>`;
+const amount = (cents: number) => `<p style="font-size:34px;font-weight:800;margin:8px 0 20px">${usd(cents)}</p>`;
 
 export async function sendCor(ticketId: string) {
   const b = await loadTicketBundle(ticketId);
@@ -71,11 +74,11 @@ export async function sendCor(ticketId: string) {
     to: t.gc_pm_email,
     subject: `${number}: ${t.project_name} (${usd(totals.total_cents)})`,
     html: emailShell(
-      `<p>Hi ${t.gc_pm_name ?? "there"},</p>
-       <p>${t.company_name} submitted <b>${number}</b> for <b>${t.project_name}</b>: ${x.summary ?? ""}</p>
-       <p style="font-size:22px;font-weight:bold;margin:16px 0">${usd(totals.total_cents)}</p>
-       <p>Itemized pricing from the contract rate sheet, the field T&M tag${t.signed_by ? ` signed by ${t.signed_by}` : ""}, the foreman's notes and photos are attached and on the page below.</p>
-       <p>${button(link, "Review & approve")}</p><p style="font-size:13px">No account needed. You can approve or dispute in one click.</p>`,
+      `<p>Hi ${esc(t.gc_pm_name ?? "there")},</p>
+       <p>${esc(t.company_name)} sent a change order for <b>${esc(t.project_name)}</b>: ${esc(x.summary)}</p>
+       ${amount(totals.total_cents)}
+       <p>${button(link, "Review & approve")}</p>
+       <p style="font-size:14px;color:#5c554b">${t.signed_by ? `Signed in the field by ${esc(t.signed_by)}. ` : ""}PDF with photos attached. No account needed.</p>`,
     ),
     pdf: { filename: `${number}.pdf`, content: pdf },
   });
@@ -96,8 +99,8 @@ export async function runFollowups() {
       to: c.gc_pm_email,
       subject: `Reminder ${n}: ${c.number} awaiting approval (${usd(c.totals.total_cents)})`,
       html: emailShell(
-        `<p>Hi ${c.gc_pm_name ?? "there"},</p><p>${c.company_name}'s <b>${c.number}</b> for ${c.project_name} has been waiting <b>${ageDays} days</b>.
-         The work is complete and documented with a signed field tag and photos.</p><p>${button(`${appUrl()}/gc/${c.gc_token}`, "Review & approve")}</p>`,
+        `<p>Hi ${esc(c.gc_pm_name ?? "there")},</p><p>Friendly reminder: ${esc(c.company_name)}'s change order for ${esc(c.project_name)} has been waiting <b>${ageDays} days</b>.</p>
+         ${amount(c.totals.total_cents)}<p>${button(`${appUrl()}/gc/${c.gc_token}`, "Review & approve")}</p>`,
       ),
     });
     const next = REMINDER_DAYS[n];
@@ -123,5 +126,19 @@ export async function decide(token: string, d: { decision: "approved" | "dispute
     dispute_reason = ${d.reason ?? null}, next_followup_at = null where id = ${c.id} and decision is null returning *`;
   await sql`update tickets set status = ${d.decision}, updated_at = now() where id = ${c.ticket_id}`;
   await logEvent(c.ticket_id, `gc_${d.decision}`, { by: d.name, reason: d.reason, pdf_sha256: c.pdf_sha256 });
+  const [co] = await sql`select co.office_email from tickets t join projects p on p.id = t.project_id join companies co on co.id = p.company_id where t.id = ${c.ticket_id}`;
+  if (u && co?.office_email) {
+    const ok = d.decision === "approved";
+    await sendEmail({
+      ticketId: c.ticket_id,
+      to: co.office_email,
+      subject: `${ok ? "✓ Approved" : "Disputed"}: ${c.number} (${usd(c.totals.total_cents)})`,
+      html: emailShell(
+        `<p><b>${esc(d.name)}</b> ${ok ? "approved" : "disputed"} <b>${c.number}</b>.</p>${amount(c.totals.total_cents)}
+         ${d.reason ? `<p style="background:#fbe1de;padding:12px;border-radius:8px">“${esc(d.reason)}”</p>` : ""}
+         <p>${button(`${appUrl()}/office/t/${c.ticket_id}`, "Open in Tagline")}</p>`,
+      ),
+    });
+  }
   return u ?? c;
 }

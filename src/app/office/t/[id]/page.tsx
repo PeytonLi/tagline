@@ -2,12 +2,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
 import { loadTicketBundle } from "@/lib/cor";
-import { usd } from "@/lib/pricing";
+import { STATUS, when } from "@/lib/status";
+import { CopyLink } from "../../ui";
 import Editor from "./editor";
 
 export const dynamic = "force-dynamic";
 
-const ts = (d: Date | string) => new Date(d).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+const EVENT: Record<string, string> = {
+  captured: "Foreman sent the tag",
+  transcribed: "Voice note transcribed",
+  answer_transcribed: "Foreman answered the question",
+  question_asked: "Asked the foreman a question",
+  extracted: "Line items written up",
+  pipeline_failed: "AI step failed",
+  tag_signed: "GC super signed the tag",
+  lines_edited: "Office edited the lines",
+  cor_sent: "Change order sent to GC",
+  followup_sent: "Reminder sent to GC",
+  escalated: "Last reminder sent, call the GC",
+  gc_approved: "GC approved",
+  gc_disputed: "GC disputed",
+};
 
 export default async function TicketPage(props: PageProps<"/office/t/[id]">) {
   const { id } = await props.params;
@@ -17,139 +32,167 @@ export default async function TicketPage(props: PageProps<"/office/t/[id]">) {
   const { t, rates } = b;
   const [media, calls, events, emails, [cor]] = await Promise.all([
     sql`select id, kind, caption from media where ticket_id = ${id} and kind in ('audio','photo','signature') order by created_at`,
-    sql`select step, provider, requested_model, served_model, latency_ms, input_tokens, output_tokens, cost_usd::float8, ok, error from ai_calls where ticket_id = ${id} order by id`,
+    sql`select step, requested_model, served_model, latency_ms, cost_usd::float8, ok, error from ai_calls where ticket_id = ${id} order by id`,
     sql`select type, payload, created_at from events where ticket_id = ${id} order by id`,
     sql`select to_email, subject, status, created_at from emails where ticket_id = ${id} order by id`,
-    sql`select number, gc_token, pdf_sha256, sent_at, next_followup_at, followup_count, decision, decided_by, decided_at, decided_ip, dispute_reason from cors where ticket_id = ${id}`,
+    sql`select number, gc_token, pdf_media_id, pdf_sha256, sent_at, next_followup_at, followup_count, decision, decided_by, decided_at, decided_ip, dispute_reason from cors where ticket_id = ${id}`,
   ]);
-  const aiCost = calls.reduce((s, c) => s + (c.cost_usd ?? 0), 0);
   const x = t.extraction ?? {};
-  const locked = ["sent", "approved", "disputed"].includes(t.status);
+  const st = STATUS[t.status];
+  const photos = media.filter((m) => m.kind === "photo");
+  const sig = media.find((m) => m.kind === "signature");
+  const aiCost = calls.reduce((s, c) => s + (c.cost_usd ?? 0), 0);
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
-      <Link href="/office" className="text-sm text-stone-500 underline">
-        ← All change orders
+    <main className="mx-auto w-full max-w-3xl space-y-5 px-5 py-6">
+      <Link href="/office" className="text-sm font-semibold text-ink-soft hover:text-ink">
+        ← Back
       </Link>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-orange-600">
-            {cor?.number ?? `T&M tag #${t.number}`} · {t.project_name}
-          </p>
-          <h1 className="max-w-3xl text-2xl font-bold">{x.summary ?? "Processing…"}</h1>
-          <p className="text-sm text-stone-500">
-            {t.foreman_name ?? "Foreman"} · {ts(t.created_at)}
-            {x.location && ` · ${x.location}`}
-            {x.authorized_by && ` · authorized by ${x.authorized_by}`}
-          </p>
+
+      <header className="rise space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`pill ${st.cls}`}>{st.label}</span>
+          <span className="text-sm text-ink-faint">
+            {cor?.number ?? `Tag #${t.number}`} · {t.project_name}
+          </span>
         </div>
-        {cor && (
-          <div className="rounded-xl border border-stone-200 bg-white p-4 text-sm">
-            <p className="font-semibold">
-              {cor.decision ? `${cor.decision === "approved" ? "✅ Approved" : "⚠️ Disputed"} by ${cor.decided_by}` : `Sent ${ts(cor.sent_at)}`}
-            </p>
-            {cor.decision ? (
-              <p className="text-stone-500">
-                {ts(cor.decided_at)} · IP {cor.decided_ip}
-                {cor.dispute_reason && <span className="block text-red-700">“{cor.dispute_reason}”</span>}
-              </p>
-            ) : (
-              <p className="text-stone-500">
-                {cor.followup_count} reminder(s) · next {cor.next_followup_at ? ts(cor.next_followup_at) : "escalated to you"}
-              </p>
-            )}
-            <p className="mt-1 font-mono text-xs text-stone-400">PDF sha256 {cor.pdf_sha256.slice(0, 16)}…</p>
-            <a href={`/gc/${cor.gc_token}`} target="_blank" className="text-orange-700 underline">
-              GC approval page ↗
-            </a>
-          </div>
-        )}
+        <h1 className="font-display text-3xl leading-tight font-extrabold">{x.summary ?? "Processing…"}</h1>
+        <p className="text-ink-soft">
+          {t.foreman_name ?? "Foreman"} · {when(t.created_at)}
+          {x.authorized_by && ` · asked by ${x.authorized_by}`}
+        </p>
       </header>
 
-      {t.status === "failed" && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">AI pipeline failed: {t.error}. The audio and photos are saved; retry or enter lines by hand.</p>}
-      {t.question && t.status === "needs_info" && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Asked the foreman: “{t.question}”</p>}
+      {t.status === "failed" && (
+        <p className="rounded-2xl bg-stop-soft p-4 text-stop">The AI couldn&apos;t read this one. Listen to the note below and add the lines yourself, or try again.</p>
+      )}
+      {t.status === "needs_info" && t.question && (
+        <p className="rounded-2xl bg-warn-soft p-4">
+          <b>Waiting on the foreman:</b> “{t.question}” You can also fill it in yourself below.
+        </p>
+      )}
+      {cor?.decision === "approved" && (
+        <p className="pop rounded-2xl bg-go-soft p-4 font-semibold text-go">
+          ✓ Approved by {cor.decided_by} on {when(cor.decided_at)}
+        </p>
+      )}
+      {cor?.decision === "disputed" && (
+        <div className="rounded-2xl bg-stop-soft p-4 text-stop">
+          <p className="font-semibold">
+            Disputed by {cor.decided_by} on {when(cor.decided_at)}
+          </p>
+          <p className="mt-1">“{cor.dispute_reason}”</p>
+        </div>
+      )}
+      {cor && !cor.decision && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+          <p>
+            Sent {when(cor.sent_at)}.{" "}
+            {cor.next_followup_at ? (
+              <span className="text-ink-soft">Next reminder {when(cor.next_followup_at)}.</span>
+            ) : (
+              <b className="text-stop">No answer after 3 reminders. Give the GC a call.</b>
+            )}
+          </p>
+          <CopyLink path={`/gc/${cor.gc_token}`} label="Copy GC link" />
+        </div>
+      )}
 
       <Editor
         key={String(t.updated_at)}
         id={id}
-        locked={locked}
+        status={t.status}
         initial={t.lines}
         rates={rates}
         company={{ material_markup_pct: t.material_markup_pct, overhead_profit_pct: t.overhead_profit_pct }}
-        sent={!!cor && !cor.decision}
+        gcName={t.gc_name}
+        pdfId={cor?.pdf_media_id ?? null}
       />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="font-semibold">Field evidence</h2>
-          {media
-            .filter((m) => m.kind === "audio")
-            .map((m) => (
-              <audio key={m.id} controls src={`/api/media/${m.id}`} className="w-full" />
+      <section className="card space-y-4 p-5">
+        <h2 className="font-display text-lg font-bold">From the field</h2>
+        {media
+          .filter((m) => m.kind === "audio")
+          .map((m) => (
+            <audio key={m.id} controls src={`/api/media/${m.id}`} className="w-full" />
+          ))}
+        {photos.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {photos.map((m) => (
+              <a key={m.id} href={`/api/media/${m.id}`} target="_blank" title={m.caption ?? ""}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/media/${m.id}`} alt={m.caption ?? "Jobsite photo"} className="aspect-square w-full rounded-2xl object-cover" />
+              </a>
             ))}
-          <p className="whitespace-pre-wrap rounded-lg bg-stone-50 p-3 text-sm italic">{t.transcript ?? "No transcript yet."}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {media
-              .filter((m) => m.kind !== "audio")
-              .map((m) => (
-                <figure key={m.id} className="text-xs text-stone-500">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/media/${m.id}`} alt={m.caption ?? m.kind} className="rounded-lg border border-stone-200" />
-                  <figcaption>{m.kind === "signature" ? `Signed by ${t.signed_by}, ${ts(t.signed_at)}` : m.caption}</figcaption>
-                </figure>
-              ))}
           </div>
-        </section>
+        )}
+        <p className="flex items-center gap-3 text-sm">
+          {sig ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/media/${sig.id}`} alt="Signature" className="h-10 rounded border border-line bg-white" />
+              <span>
+                Signed by <b>{t.signed_by}</b>, {when(t.signed_at)}
+              </span>
+            </>
+          ) : (
+            <span className="text-ink-faint">Not signed in the field</span>
+          )}
+        </p>
+        <details className="more border-t border-line">
+          <summary>What the foreman said</summary>
+          <p className="pb-3 whitespace-pre-wrap text-ink-soft italic">{t.transcript ?? "No transcript."}</p>
+        </details>
+      </section>
 
-        <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="font-semibold">
-            AI calls <span className="font-normal text-stone-400">· ${aiCost.toFixed(4)} total</span>
-          </h2>
-          <table className="w-full text-xs">
-            <thead className="text-left text-stone-400">
-              <tr>
-                <th>Step</th>
-                <th>Requested → served</th>
-                <th className="text-right">ms</th>
-                <th className="text-right">$</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono">
-              {calls.map((c, i) => (
-                <tr key={i} className={c.ok ? "" : "text-red-600"} title={c.error ?? ""}>
-                  <td>{c.step}</td>
-                  <td>
-                    {c.requested_model} → {c.served_model ?? "error"}
-                  </td>
-                  <td className="text-right">{c.latency_ms}</td>
-                  <td className="text-right">{c.cost_usd?.toFixed(4) ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <h2 className="font-semibold">Emails to GC</h2>
-          {emails.length === 0 && <p className="text-sm text-stone-400">None yet.</p>}
-          <ul className="space-y-1 text-sm">
+      <details className="more card px-5">
+        <summary>History</summary>
+        <ol className="space-y-2 border-l-2 border-line pb-4 pl-4">
+          {events.map((e, i) => (
+            <li key={i} className="text-sm">
+              <span className="text-ink-faint">{when(e.created_at)}</span> · {EVENT[e.type] ?? e.type}
+              {e.payload?.by ? ` (${e.payload.by})` : ""}
+            </li>
+          ))}
+        </ol>
+        {emails.length > 0 && (
+          <div className="space-y-1 pb-4 text-sm">
+            <p className="font-semibold">Emails</p>
             {emails.map((e, i) => (
-              <li key={i}>
-                <span className="text-stone-400">{ts(e.created_at)}</span> {e.subject} <span className="text-xs text-stone-400">({e.status} → {e.to_email})</span>
-              </li>
+              <p key={i} className="text-ink-soft">
+                {when(e.created_at)} · {e.subject} → {e.to_email} {e.status !== "sent" && <span className="text-warn">({e.status})</span>}
+              </p>
             ))}
-          </ul>
+          </div>
+        )}
+        {cor && <p className="pb-4 font-mono text-xs text-ink-faint">PDF fingerprint {cor.pdf_sha256}</p>}
+      </details>
 
-          <h2 className="font-semibold">Audit trail</h2>
-          <ul className="space-y-1 font-mono text-xs text-stone-600">
-            {events.map((e, i) => (
-              <li key={i}>
-                {ts(e.created_at)} {e.type}
-                {e.payload?.total_cents ? ` ${usd(e.payload.total_cents)}` : ""}
-                {e.payload?.by ? ` by ${e.payload.by}` : ""}
-              </li>
+      <details className="more card px-5">
+        <summary>AI details · ${aiCost.toFixed(4)}</summary>
+        <table className="mb-4 w-full text-left text-xs">
+          <thead className="text-ink-faint">
+            <tr>
+              <th className="py-1">Step</th>
+              <th>Model (Fireworks Nexus)</th>
+              <th className="text-right">Time</th>
+              <th className="text-right">Cost</th>
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {calls.map((c, i) => (
+              <tr key={i} className={c.ok ? "" : "text-stop"} title={c.error ?? ""}>
+                <td className="py-1">{c.step}</td>
+                <td>
+                  {c.requested_model} → {c.served_model ?? "failed"}
+                </td>
+                <td className="text-right">{(c.latency_ms / 1000).toFixed(1)}s</td>
+                <td className="text-right">{c.cost_usd ? `$${c.cost_usd.toFixed(4)}` : "—"}</td>
+              </tr>
             ))}
-          </ul>
-        </section>
-      </div>
+          </tbody>
+        </table>
+      </details>
     </main>
   );
 }

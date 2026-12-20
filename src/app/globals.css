@@ -1,10 +1,156 @@
 @import "tailwindcss";
 
+/* Jobsite paperwork, made friendly: warm paper, ink, safety orange. High contrast for direct sunlight. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
   --font-mono: var(--font-geist-mono);
+  --color-paper: #f5efe3;
+  --color-card: #fffdf8;
+  --color-ink: #1d1a16;
+  --color-ink-soft: #5c554b;
+  --color-ink-faint: #9a9184;
+  --color-line: #e4dccd;
+  --color-safety: #ff5a1f;
+  --color-safety-dark: #d9440f;
+  --color-safety-soft: #ffe7da;
+  --color-go: #1f7a4d;
+  --color-go-soft: #dcf2e5;
+  --color-warn: #b7791f;
+  --color-warn-soft: #fdf0d5;
+  --color-stop: #c0352b;
+  --color-stop-soft: #fbe1de;
 }
 
 body {
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
+  background-color: var(--color-paper);
+  /* faint blueprint grid */
+  background-image:
+    linear-gradient(rgba(29, 26, 22, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 26, 22, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.font-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-stretch: 85%;
+}
+
+/* Custom utilities (Tailwind v4): usable alongside regular classes, so `btn-primary w-full py-4` works. */
+@utility btn-base {
+  @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 font-semibold transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+}
+@utility btn-primary {
+  @apply btn-base bg-safety text-white shadow-[0_4px_0_var(--color-safety-dark)] hover:bg-safety-dark active:translate-y-[2px] active:shadow-[0_2px_0_var(--color-safety-dark)];
+}
+@utility btn-go {
+  @apply btn-base bg-go text-white shadow-[0_4px_0_#155a38] active:translate-y-[2px] active:shadow-[0_2px_0_#155a38];
+}
+@utility btn-quiet {
+  @apply btn-base border-2 border-line bg-card text-ink hover:border-ink-faint;
+}
+@utility card {
+  @apply rounded-3xl border border-line bg-card shadow-[0_1px_0_var(--color-line),0_12px_32px_-20px_rgba(29,26,22,0.35)];
+}
+@utility field {
+  @apply w-full rounded-xl border-2 border-line bg-card px-4 py-3 text-ink outline-none placeholder:text-ink-faint focus:border-safety;
+}
+@utility pill {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
+}
+
+@layer components {
+  /* Disclosure: hide the details, keep the main path clean */
+  .more > summary {
+    @apply flex cursor-pointer list-none items-center justify-between gap-2 py-3 font-semibold text-ink-soft select-none;
+  }
+  .more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .more > summary::after {
+    content: "+";
+    @apply text-xl leading-none text-ink-faint transition;
+  }
+  .more[open] > summary::after {
+    transform: rotate(45deg);
+  }
+}
+
+/* The T&M hang tag: a card with a punched hole and a string notch */
+.tag {
+  position: relative;
+  clip-path: polygon(14% 0, 86% 0, 100% 7%, 100% 100%, 0 100%, 0 7%);
+}
+.tag::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 999px;
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 3px var(--color-line);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rise-2 {
+  animation-delay: 0.08s;
+}
+.rise-3 {
+  animation-delay: 0.16s;
+}
+.rise-4 {
+  animation-delay: 0.24s;
+}
+
+@keyframes ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 90, 31, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 28px rgba(255, 90, 31, 0);
+  }
+}
+.ring {
+  animation: ring 1.4s ease-out infinite;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.pop {
+  animation: pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .ring,
+  .pop {
+    animation: none;
+  }
 }

@@ -85,6 +85,14 @@ export function priceTicket(
   };
 }
 
+/** Plain-language line: "2 × Journeyman · 4 hrs" or "40 ft · 3/4" EMT conduit". */
+export function plainLine(l: Pick<Line, "kind" | "qty" | "hours_st" | "hours_ot" | "unit" | "description">) {
+  const hr = (n: number) => `${n} hr${n === 1 ? "" : "s"}`;
+  if (l.kind === "labor") return `${l.qty > 1 ? `${l.qty} × ` : ""}${l.description} · ${hr(l.hours_st + l.hours_ot)}${l.hours_ot ? ` (${l.hours_ot} OT)` : ""}`;
+  if (l.kind === "equipment") return `${l.description} · ${hr(l.qty)}`;
+  return `${l.qty} ${l.unit} · ${l.description}`;
+}
+
 /** Unit rate for display: $112, $1.85, $6.80. */
 export const rate = (n: number | null) => (n === null ? "—" : `$${Number.isInteger(n) ? n : n.toFixed(2)}`);
 

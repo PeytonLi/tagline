@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
-import { rate, usd, type PricedLine, type Totals } from "@/lib/pricing";
+import { plainLine, usd, type PricedLine, type Totals } from "@/lib/pricing";
 import { loadTicketBundle } from "@/lib/cor";
 import Decide from "./decide";
 
@@ -13,77 +13,60 @@ export default async function GcPage(props: PageProps<"/gc/[token]">) {
   const b = await loadTicketBundle(c.ticket_id);
   if (!b) notFound();
   const { t } = b;
-  // Show exactly what was sent (the frozen totals), not a re-price.
-  const totals = c.totals as Totals;
+  const totals = c.totals as Totals; // exactly what was sent
   const lines = b.lines as PricedLine[];
-  const [{ n: photos }] = await sql`select count(*)::int n from media where ticket_id = ${c.ticket_id} and kind = 'photo'`;
+  const photos = await sql`select caption from media where ticket_id = ${c.ticket_id} and kind = 'photo'`;
   const x = t.extraction ?? {};
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-5 py-8">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-orange-600">
-          Change order request · {t.company_name}
+    <main className="mx-auto w-full max-w-xl space-y-5 px-5 py-8">
+      <header className="rise space-y-1">
+        <p className="font-display text-xs font-bold tracking-[0.2em] text-safety uppercase">
+          Change order · {t.company_name}
         </p>
-        <h1 className="text-2xl font-bold">
-          {c.number}: {t.project_name}
-        </h1>
-        <p className="text-sm text-stone-500">
-          To {t.gc_pm_name ?? t.gc_name}, {t.gc_name}
-          {t.contract_no && ` · Subcontract ${t.contract_no}`} · submitted {new Date(c.sent_at).toLocaleDateString("en-US", { dateStyle: "long" })}
+        <h1 className="font-display text-3xl leading-tight font-extrabold">{x.summary}</h1>
+        <p className="text-ink-soft">
+          {t.project_name} · {c.number}
         </p>
       </header>
 
-      <section className="space-y-2 rounded-xl border border-stone-200 bg-white p-4">
-        <p>{x.summary}</p>
-        <p className="text-sm text-stone-500">
-          {x.location && `${x.location} · `}
-          {x.authorized_by && `Directed by ${x.authorized_by} · `}
-          {t.signed_by ? `T&M tag signed in the field by ${t.signed_by}` : "T&M tag not signed in the field"}
-          {` · ${photos} photo(s)`}
-        </p>
+      <section className="card rise rise-2 p-6 text-center">
+        <p className="text-sm font-semibold text-ink-soft">Amount</p>
+        <p className="font-display text-5xl font-extrabold tabular-nums">{usd(totals.total_cents)}</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm">
+          {t.signed_by && <span className="pill bg-go-soft text-go">✓ Signed in the field by {t.signed_by}</span>}
+          {photos.length > 0 && <span className="pill bg-line text-ink">📷 {photos.length} photo{photos.length > 1 ? "s" : ""}</span>}
+          {x.authorized_by && <span className="pill bg-line text-ink">Asked by {x.authorized_by}</span>}
+        </div>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-sm">
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.id} className="border-b border-stone-100 align-top">
-                <td className="p-3">
-                  {l.description}
-                  <p className="text-xs text-stone-400">
-                    {l.kind === "labor" ? `${l.qty} × (${l.hours_st} ST + ${l.hours_ot} OT hr) @ ${rate(l.rate_st)}/${rate(l.rate_ot)}` : `${l.qty} ${l.unit} @ ${rate(l.rate_st)}`}
-                  </p>
-                  <p className="text-xs italic text-stone-400">Field note: “{l.source_quote}”</p>
-                </td>
-                <td className="p-3 text-right font-mono tabular-nums">{usd(l.total_cents)}</td>
-              </tr>
-            ))}
-            <tr className="text-stone-500">
-              <td className="px-3 pt-3">Material markup</td>
-              <td className="px-3 pt-3 text-right font-mono">{usd(totals.markup_cents)}</td>
-            </tr>
-            <tr className="text-stone-500">
-              <td className="px-3">Overhead & profit</td>
-              <td className="px-3 text-right font-mono">{usd(totals.overhead_profit_cents)}</td>
-            </tr>
-            <tr className="text-lg font-bold">
-              <td className="p-3">Total</td>
-              <td className="p-3 text-right font-mono tabular-nums">{usd(totals.total_cents)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+      <div className="rise rise-3">
+        <Decide token={token} initial={c.decision ? { decision: c.decision, by: c.decided_by, at: c.decided_at } : null} />
+      </div>
 
-      <a href={`/api/gc/${token}/pdf`} target="_blank" className="block rounded-xl border border-stone-300 bg-white p-4 text-center font-semibold">
-        📄 View full PDF: signed tag, photos, field transcript
-      </a>
+      <details className="more card px-5">
+        <summary>See the breakdown</summary>
+        <ul className="divide-y divide-line pb-2">
+          {lines.map((l) => (
+            <li key={l.id} className="flex justify-between gap-4 py-2.5">
+              <div className="min-w-0">
+                <p>{plainLine(l)}</p>
+                <p className="truncate text-xs text-ink-faint italic">“{l.source_quote}”</p>
+              </div>
+              <span className="shrink-0 tabular-nums">{usd(l.total_cents)}</span>
+            </li>
+          ))}
+          <li className="flex justify-between py-2.5 text-sm text-ink-soft">
+            <span>Markup, overhead & profit</span>
+            <span className="tabular-nums">{usd(totals.markup_cents + totals.overhead_profit_cents)}</span>
+          </li>
+        </ul>
+        <a href={`/api/gc/${token}/pdf`} target="_blank" className="btn-quiet mb-4 w-full">
+          Open full PDF with photos
+        </a>
+      </details>
 
-      <Decide token={token} initial={c.decision ? { decision: c.decision, by: c.decided_by, at: c.decided_at } : null} />
-
-      <p className="text-center text-xs text-stone-400">
-        Document fingerprint (SHA-256): <span className="font-mono">{c.pdf_sha256.slice(0, 24)}…</span>
-      </p>
+      <p className="text-center text-xs text-ink-faint">Sent with Tagline · no account needed</p>
     </main>
   );
 }

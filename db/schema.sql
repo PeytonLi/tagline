@@ -7,6 +7,7 @@ create extension if not exists pgcrypto;
 create table if not exists companies (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  office_email text,           -- gets GC approve/dispute notices
   material_markup_pct numeric not null default 15,
   overhead_profit_pct numeric not null default 10,
   created_at timestamptz not null default now()

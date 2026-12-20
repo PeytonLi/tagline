@@ -53,6 +53,8 @@ export async function chat(opts: { ticketId: string | null; step: string; messag
     try {
       const r = await once(model, opts.messages, !!opts.json, opts.maxTokens ?? 2000);
       const text: string = r.choices?.[0]?.message?.content ?? "";
+      // auto can route to a reasoning model that spends the whole budget thinking and returns no answer.
+      if (!text.trim()) throw new Error(`empty reply from ${r.model} (finish_reason=${r.choices?.[0]?.finish_reason})`);
       await logCall({
         ticketId: opts.ticketId, step: opts.step, provider: "fireworks", requested: model, served: r.model, ms: Date.now() - t0,
         inTok: r.usage?.prompt_tokens, outTok: r.usage?.completion_tokens, cost: r.usage?.cost ?? null, ok: true,
